@@ -25,5 +25,6 @@ Update `docs/STATUS.md` when you finish a piece of work
 - Use `npm test` to run just the tests.
 - `npm run check` runs every check: Prettier and ESLint for the frontend, ruff format and ruff check for the backend, tsc and ty, gitleaks, then `npm test` with at least 80% unit test coverage. It stops at the first check that fails and exits non-zero. Run it before you call a piece of work done, and fix what it finds without weakening any rule: no disable comments, no config changes. If a rule doesn't suit the project, ask first.
 - `npm run check:quick` runs the same checks without the end-to-end tests, for a fast loop while you work.
+- On every push, GitHub Actions runs gitleaks across every commit and then `npm run check:quick`, from `.github/workflows/ci.yml`. CI leaves out the end-to-end tests, so run `npm run check` on your computer before you push.
 - `npm run format` fixes the formatting (Prettier, ruff format and import order).
 - `npm run test:perf` runs the speed tests at 10× the sample data. It is separate because it is slow.

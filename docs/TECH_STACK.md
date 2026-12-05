@@ -14,6 +14,7 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 - `npm run dev` starts the backend and the frontend together
 - `npm test` runs all the tests and fails if any test fails
 - `npm run seed` resets the database to the sample data
+- GitHub Actions runs gitleaks and then `npm run check:quick` on every push, to any branch. It leaves out the end-to-end tests, which run only on your computer, in `npm run check`
 
 `docs/STATUS.md` says how to run the app. `README.md` is the course's own guide, so leave it as it is.
 
