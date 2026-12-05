@@ -7,6 +7,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - `docs/spec.md`: read this first. It describes the whole product as it stands today, and it's the source of truth for how the product works.
 - `docs/TECH_STACK.md`: the stack
 - `docs/BRAND.md`: the look, for UI work
+- `docs/STANDARDS.md`: the Python coding standards. Follow them whenever you write, change or review Python code.
 - `docs/STATUS.md`: what's done so far
 
 ## Changes
