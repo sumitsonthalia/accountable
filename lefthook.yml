@@ -1,0 +1,23 @@
+# Git hooks, installed by `npm install` (the root package's prepare script).
+# pre-commit formats the staged files and restages them, then runs lint, types and gitleaks.
+# It skips the tests to stay quick: `npm run check` runs those.
+# doublestar: `**` also matches no folders, so backend/app.py and e2e/fixtures.ts are included.
+glob_matcher: doublestar
+
+pre-commit:
+  piped: true # stop at the first job that fails, and format before checking
+  jobs:
+    - name: format frontend
+      glob: '{frontend,e2e}/**/*.{ts,tsx,js,jsx,json,css,html,md}'
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: format backend
+      glob: 'backend/**/*.py'
+      run: uv run ruff format {staged_files} && uv run ruff check --select I --fix {staged_files}
+      stage_fixed: true
+    - name: lint
+      run: npm run lint
+    - name: types
+      run: npm run typecheck
+    - name: gitleaks
+      run: gitleaks git --pre-commit --staged --no-banner --redact

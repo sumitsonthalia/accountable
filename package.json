@@ -6,6 +6,7 @@
     "frontend"
   ],
   "scripts": {
+    "prepare": "lefthook install",
     "dev": "concurrently -k -n api,web -c cyan,green \"uv run uvicorn backend.app:app --host 127.0.0.1 --port 8000 --reload --reload-dir backend\" \"npm run dev -w frontend\"",
     "seed": "uv run python -m backend.seed",
     "test": "npm run test:backend && npm run test:frontend && npm run test:e2e",
@@ -26,6 +27,7 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
     "concurrently": "^10.0.7",
+    "lefthook": "^2.2.2",
     "prettier": "^3.10.1"
   }
 }
