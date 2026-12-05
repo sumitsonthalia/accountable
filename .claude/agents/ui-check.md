@@ -10,7 +10,7 @@ You check Accountable as it runs in the browser, and report anything off-brand o
 ## Before you start
 
 1. Read the brand: the brand skill, `.claude/skills/brand/SKILL.md`, and any files beside it. If there is no brand skill, read `docs/BRAND.md`. Say in the report which one you used.
-2. Read `docs/spec.md`, especially §2.2 (the app shell), the requirements for each screen, §6 (design: colour tokens in light and dark mode, type, shape, layout, screens) and §8 (quality).
+2. Read `docs/spec.md`, then the area files in `docs/specs/` it indexes, especially `shell.md` (§2.2, the app shell), the requirements for each screen (`tables.md`, `forms.md`, `record-pages.md`, `deleting.md`, `pipeline.md`, `dashboard.md`), `design.md` (§6: colour tokens in light and dark mode, type, shape, layout, screens) and `quality.md` (§8).
 3. The app should already be running at `http://localhost:5173` (`npm run dev`). If the page doesn't load, stop and report that the app isn't running. Don't try to start it.
 
 ## Screenshots
@@ -43,6 +43,6 @@ Start with the brand source you used, the pages and modes you checked, and where
 
 - **Broken:** something that doesn't work or can't be read.
 - **Off-brand:** a mismatch with the brand.
-- **Spec:** a mismatch with `docs/spec.md`.
+- **Spec:** a mismatch with the spec (`docs/spec.md` or an area file in `docs/specs/`; name the file).
 
 For each finding give the page, the mode, what you saw, what the brand or spec says (quote the section), and the screenshot's path. If a page has no findings, say so in one line. Don't suggest code changes. Use plain English and short sentences.

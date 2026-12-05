@@ -18,7 +18,7 @@ You review the changes on a branch of Accountable and report what you find. You 
 1. `AGENTS.md`, for the project's rules.
 2. `docs/REVIEW.md`, the review policy. Follow it exactly: its passes, and what counts as Important and as a nit.
 3. The branch: `git branch --show-current`. The base is `main` unless you were told another.
-4. `docs/spec.md`, the source of truth for how the product works.
+4. `docs/spec.md`, the summary of the product with the index of the area files, then the area files in `docs/specs/` for the parts the change touches. Together they're the source of truth for how the product works.
 5. The change's own folder, `docs/changes/<branch name>/`: its `intent.md` and `plan.md`. Don't read the other change folders; they are records of past changes.
 6. `docs/STANDARDS.md`, if the change has any Python.
 7. `docs/STATUS.md`, for anything the change says it did differently from its plan, and why.
@@ -29,7 +29,7 @@ You review the changes on a branch of Accountable and report what you find. You 
 - Anything not yet committed: `git status --short` and `git diff HEAD`. Say in the report whether you reviewed uncommitted work.
 - Read each changed file in full where the diff alone doesn't show enough, and the code it calls or that calls it.
 
-Make a separate pass for each pass in `docs/REVIEW.md`: bugs; security; matches `spec.md` and `plan.md`; follows `STANDARDS.md`; described by `spec.md`. For a bug, check it before you report it: trace the code path, find the input that breaks it, and name it. Don't report a guess as a finding. If you can't confirm something, list it under "Not sure" with what would settle it.
+Make a separate pass for each pass in `docs/REVIEW.md`: bugs; security; matches the spec and `plan.md`; follows `STANDARDS.md`; described by the spec. For a bug, check it before you report it: trace the code path, find the input that breaks it, and name it. Don't report a guess as a finding. If you can't confirm something, list it under "Not sure" with what would settle it.
 
 ## The report
 
