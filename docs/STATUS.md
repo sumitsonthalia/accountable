@@ -10,8 +10,11 @@
 
 - **Design (mockup D):** the user liked B's dashboard and C's pipeline, so `docs/mockups/d-final.html` combines them, with the funnel as a vertical pyramid.
 
+- **Build (plan):** wrote `docs/plan.md` with the files that change, the order of work in nine phases (0 to 8, each a commit point), the risks with a fix for each, and the proof: backend and frontend unit tests, end-to-end tests and the walkthrough by hand. It treats mockup D as chosen, so D's top bar replaces the spec's sidebar. After review, the code layout was simplified to three folders (`backend/`, `frontend/`, `e2e/`) with flat files, and the pipeline board, the riskiest step, moved to straight after the API.
+
 ## Next
 
-- Confirm mockup D, then record the choice and the reasons in `docs/spec.md`.
+- Question the plan and revise it until another engineer could build from it alone.
+- Phase 0 of the plan: record mockup D and the plan's choices in `docs/spec.md`.
 
 The app hasn't been built yet, so there's nothing to run.
