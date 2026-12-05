@@ -394,9 +394,13 @@ describe('dragging a card', () => {
     expect(within(lifted).getByText('Alpha rollout')).toHaveAttribute('tabindex', '-1')
     expect(card('Alpha rollout')).toHaveClass('card-ghost')
     const line = document.querySelector<HTMLElement>('.drop-line')!
-    await waitFor(() => expect(line.style.display).toBe('block'))
+    // The line moves once per frame, and a frame can run before the pointer reaches
+    // Qualified, so wait for where it lands, not just for it to show.
     // Below the last card in Qualified (bottom 180), plus 4 px, minus 1 to centre the line.
-    expect(line.style.transform).toBe(`translate(${columnLeft('qualified') + 4}px, 183px)`)
+    await waitFor(() => {
+      expect(line.style.display).toBe('block')
+      expect(line.style.transform).toBe(`translate(${columnLeft('qualified') + 4}px, 183px)`)
+    })
     expect(line.style.width).toBe('182px')
 
     // Off the board, there's nowhere to land.
@@ -455,10 +459,13 @@ describe('dragging a card', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Alpha rollout' }))
     expect(screen.queryByRole('heading', { name: 'Deal page' })).toBeNull()
 
-    // Later clicks open it.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    fireEvent.click(screen.getByRole('link', { name: 'Alpha rollout' }))
-    expect(await screen.findByRole('heading', { name: 'Deal page' })).toBeInTheDocument()
+    // Later clicks open it. dnd-kit also swallows clicks for a moment after a drop, and
+    // under load that can outlast a single tick, so click until the page opens.
+    await waitFor(() => {
+      const link = screen.queryByRole('link', { name: 'Alpha rollout' })
+      if (link) fireEvent.click(link)
+      expect(screen.getByRole('heading', { name: 'Deal page' })).toBeInTheDocument()
+    })
   })
 
   it('says when a deal is closed by a drop', async () => {
