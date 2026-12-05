@@ -41,18 +41,21 @@ import {
   monthYear,
   overdueText,
   plural,
+  stageColour,
 } from './lib'
 import { Checkbox } from './fields'
 import { KIND_LABELS, LoadError, Skeleton, errorMessage, useToast } from './ui'
 
-// Chart colours, from docs/BRAND.md and spec §6.2.
-const WON_LINE = '#057A5B' // --primary-ink
-const WON_FILL = '#06D6A0' // --primary
-const FORECAST = '#118AB2' // --info
-const LOST = '#8FA3A9' // --neutral
-const GRID = '#E1E8EA' // --line
+// Chart colours are tokens (spec §6.2), so the charts follow light and dark mode.
+const WON_LINE = 'var(--primary-ink)'
+const WON_FILL = 'var(--primary)'
+const FORECAST = 'var(--info)'
+const LOST = 'var(--neutral)'
+const GRID = 'var(--line)'
+const DOT_RING = 'var(--panel)'
+const HOVER = 'var(--chart-hover)'
 const AXIS = {
-  fill: '#4E6872',
+  fill: 'var(--ink-muted)',
   fontSize: 11,
   fontFamily: 'JetBrains Mono, ui-monospace, monospace',
 }
@@ -285,8 +288,8 @@ function RevenueChart({ data }: { data: DashboardData }) {
           stroke={WON_LINE}
           strokeWidth={2.5}
           fill="url(#won-fade)"
-          dot={{ r: 4, fill: WON_LINE, stroke: '#fff', strokeWidth: 2 }}
-          activeDot={{ r: 6, fill: '#fff', stroke: WON_LINE, strokeWidth: 2 }}
+          dot={{ r: 4, fill: WON_LINE, stroke: DOT_RING, strokeWidth: 2 }}
+          activeDot={{ r: 6, fill: DOT_RING, stroke: WON_LINE, strokeWidth: 2 }}
           isAnimationActive={false}
           connectNulls={false}
         />
@@ -299,7 +302,7 @@ function RevenueChart({ data }: { data: DashboardData }) {
           strokeDasharray="5 6"
           strokeLinecap="round"
           dot={false}
-          activeDot={{ r: 5, fill: '#fff', stroke: FORECAST, strokeWidth: 2 }}
+          activeDot={{ r: 5, fill: DOT_RING, stroke: FORECAST, strokeWidth: 2 }}
           isAnimationActive={false}
         />
       </ComposedChart>
@@ -357,12 +360,12 @@ function Layer(props: {
   )
 }
 
-function SalesFunnel({ data, fills }: { data: DashboardData; fills: Record<StageKey, string> }) {
+function SalesFunnel({ data }: { data: DashboardData }) {
   const navigate = useNavigate()
   const rows: FunnelRow[] = data.funnel.map((f) => ({
     ...f,
     name: STAGE_NAMES[f.stage],
-    fill: fills[f.stage],
+    fill: stageColour(f.stage),
   }))
   const share = (f: FunnelRow) =>
     f.conversion == null ? 'Every deal' : `${Math.round(f.conversion)}% of previous`
@@ -469,7 +472,7 @@ function WonLostChart({ data }: { data: DashboardData }) {
         />
         <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={AXIS} width={32} />
         <Tooltip
-          cursor={{ fill: 'rgba(7, 59, 76, 0.04)' }}
+          cursor={{ fill: HOVER }}
           content={({ active, payload }) => {
             const row = active
               ? (payload?.[0]?.payload as DashboardData['monthly'][number] | undefined)
@@ -662,10 +665,6 @@ function DashboardSkeleton() {
 export default function Dashboard() {
   const meta = useMeta().data!
   const { data, error, refetch } = useDashboard()
-  const fills = Object.fromEntries(meta.stages.map((s) => [s.key, s.fill])) as Record<
-    StageKey,
-    string
-  >
   if (error && !data) return <LoadError error={error} onRetry={() => void refetch()} />
 
   return (
@@ -683,7 +682,7 @@ export default function Dashboard() {
             <RevenueChart data={data} />
           </section>
           <div className="row-2">
-            <SalesFunnel data={data} fills={fills} />
+            <SalesFunnel data={data} />
             <WonLostChart data={data} />
           </div>
           <div className="row-2">

@@ -25,7 +25,7 @@ It has five sections: Dashboard, Pipeline, Deals, Contacts and Organizations. It
 
 One salesperson, on their own computer, every day. Picture a founder who sells: the owner of a small business-to-business services company of 5 to 20 people, with 30 to 100 open deals at a time. Busy, wants answers in seconds, and not a CRM expert. So the app shows what matters first, uses short plain labels, and never makes the user hunt for the next action.
 
-No other systems are involved. The app runs locally, light mode only, designed for a laptop or desktop screen. It's an online app: it needs an internet connection to load the brand's fonts.
+No other systems are involved. The app runs locally, in light mode or dark mode (light unless the user picks dark), designed for a laptop or desktop screen. It's an online app: it needs an internet connection to load the brand's fonts.
 
 ## 2. Requirements
 
@@ -43,12 +43,14 @@ Each requirement has an ID so plans and tests can refer to it.
 
 ### 2.2 App shell
 
-- **R-SHELL-1** A top bar runs across the top of every page. It has the Accountable wordmark on the left, then the five sections as tabs in order of daily use: Dashboard, Pipeline, Deals, Contacts, Organizations. The current tab is filled. There is no sidebar. On the right are the quick-find box (R-SHELL-5) and the "New deal" button (R-SHELL-6).
+- **R-SHELL-1** A top bar runs across the top of every page. It has the Accountable wordmark on the left, then the five sections as tabs in order of daily use: Dashboard, Pipeline, Deals, Contacts, Organizations. The current tab is filled. There is no sidebar. On the right are the quick-find box (R-SHELL-5), the dark mode toggle (R-SHELL-7) and the "New deal" button (R-SHELL-6).
 - **R-SHELL-2** Each section has its own URL: `/`, `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations` and `/organizations/:id`. Back and forward in the browser work, and a refresh stays on the same page.
 - **R-SHELL-3** Any unknown URL shows a plain "Page not found" page with a link to the dashboard. So does a record that doesn't exist, such as a deleted deal.
 - **R-SHELL-4** After every save or delete, a short message confirms it in the bottom corner, such as "Deal saved", and fades after 4 seconds. If something fails, a message says what went wrong, stays until it's dismissed, and nothing on screen claims the change was saved.
 - **R-SHELL-5** The quick-find box in the top bar finds organizations, contacts and deals by name as you type, using the lists already loaded, and opens the one chosen. Pressing `/` anywhere outside a field puts the cursor in it. It doesn't search activities.
 - **R-SHELL-6** The "New deal" button in the top bar opens the deal form from any page, at stage New.
+- **R-SHELL-7** The dark mode toggle is an icon button in the top bar, between the quick-find box and the "New deal" button. In light mode it shows a moon and is named "Switch to dark mode"; in dark mode it shows a sun and is named "Switch to light mode". The name is its screen-reader label and its tooltip. A click, or Enter or Space, switches the whole app at once, on every page, without a reload and without losing anything typed in an open form. It changes no data.
+- **R-SHELL-8** Light mode is the default. The choice is kept in the browser (localStorage, key `accountable-theme`, value `light` or `dark`), so it survives a refresh, a restart and `npm run seed`. It's set before the page first draws, so a reload in dark mode never flashes light. A missing or unknown value means light, and if the browser won't store it, the toggle still works until the page is closed. The app doesn't follow the device's own dark mode setting.
 
 ### 2.3 Tables (Organizations, Contacts, Deals)
 
@@ -65,7 +67,7 @@ Each requirement has an ID so plans and tests can refer to it.
 - **R-TBL-8** Columns:
   - Organizations: Name, Industry, Website (a link that opens in a new tab), Contacts (count), Open deals (count), Open value.
   - Contacts: Name, Status (badge), Organization (link), Job title, Email (mailto link), Phone.
-  - Deals: Name, Stage (badge), Organization (link), Main contact (link), Value, Probability (%), Close date. A late deal's close date shows in Raspberry dark with a "Late" badge, and the row has a pale Raspberry tint.
+  - Deals: Name, Stage (badge), Organization (link), Main contact (link), Value, Probability (%), Close date. A late deal's close date shows in Raspberry text (`--alert-ink`) with a "Late" badge, and the row has a pale Raspberry tint.
 - **R-TBL-9** The Contacts table has a status filter above it with four choices: All, Lead, Qualified, Customer. Each choice shows its count, such as "Lead 64". The filter combines with the search, and its choice shows in the URL (`/contacts?status=lead`) so it survives a refresh.
 - **R-TBL-10** The Deals table has a stage filter in the same style: All, Open, Late, and each of the six stages, with counts (`/deals?stage=won`). It defaults to All. The pipeline's "See all in Deals" link (R-PIPE-7) uses it, so every Won or Lost deal can be seen at once.
 
@@ -89,7 +91,7 @@ Each requirement has an ID so plans and tests can refer to it.
 - **R-REC-1 Organization page.** The header shows the name, industry, website and notes, with Edit and Delete buttons. Below are two panels: *Contacts* (name, status, job title, email) with an "Add contact" button that sets this organization in the form, and *Deals* (name, stage, value, close date, late badge) with an "Add deal" button that does the same. A small summary strip shows open deals, open value and value won.
 - **R-REC-2 Contact page.** The header shows the name, status badge, job title, organization (link), email and phone, with Edit and Delete buttons. On the left is the *Timeline*. On the right are the contact's *Deals* (as on the organization page) and their *Open follow-ups*.
 - **R-REC-3 Deal page.** The header shows the name, stage badge, value, probability, expected revenue, close date (with a late badge if late), organization (link) and main contact (link), with Edit and Delete buttons. A stage control shows the six stages in a row, with the current one filled. Clicking a stage moves the deal there, just like dragging its card. This is the keyboard way to change stage. Below is the *Timeline*.
-- **R-REC-4 Timeline.** It shows the record's activities and stage changes, newest first by their "when". Each entry shows an icon and label for its type, the description, the date and time, and the other record it's linked to (on a contact's timeline, the deal; on a deal's timeline, the contact). An entry with a follow-up shows the follow-up date and a Done checkbox, which takes effect on screen at once and goes back if the save fails. An overdue follow-up shows in Raspberry dark. Note, call and email entries have Edit and Delete. Stage-change entries ("Moved from Proposal to Negotiation") look quieter and have neither. They belong to the deal only, so they show on the deal's timeline and in recent activity, not on the contact's timeline. The timeline shows 20 entries, then a "Show more" button.
+- **R-REC-4 Timeline.** It shows the record's activities and stage changes, newest first by their "when". Each entry shows an icon and label for its type, the description, the date and time, and the other record it's linked to (on a contact's timeline, the deal; on a deal's timeline, the contact). An entry with a follow-up shows the follow-up date and a Done checkbox, which takes effect on screen at once and goes back if the save fails. An overdue follow-up shows in Raspberry text (`--alert-ink`). Note, call and email entries have Edit and Delete. Stage-change entries ("Moved from Proposal to Negotiation") look quieter and have neither. They belong to the deal only, so they show on the deal's timeline and in recent activity, not on the contact's timeline. The timeline shows 20 entries, then a "Show more" button.
 - **R-REC-5 Log an activity.** Above the timeline, a "Log activity" button opens the activity form. On a deal, the activity is linked to the deal and its main contact. On a contact, it's linked to the contact, and the form has an optional Deal list with that contact's deals. Choosing "No deal" unlinks it. When editing, the list also shows the activity's own deal, even if that deal's main contact has since changed.
 
 ### 2.6 Deleting
@@ -105,7 +107,7 @@ Each requirement has an ID so plans and tests can refer to it.
 
 - **R-PIPE-1** The board has six columns, left to right: New, Qualified, Proposal, Negotiation, Won, Lost. Each column header shows the stage name with its colour, the number of deals, the total value and the expected revenue. Under the name, each open column has a thin bar in its stage colour showing its share of the open value. Won and Lost are narrower, have no bar, and say "last 30 days" in place of the expected revenue.
 - **R-PIPE-2** Above the board, a summary panel shows the number of open deals, their total value, their expected revenue and the number of late deals (in Raspberry). Won and Lost deals don't count towards these.
-- **R-PIPE-3** Each open card shows the deal name, organization, value, a small probability bar in the stage colour with the percentage, and the close date, plus the main contact's initials. A late card has a Raspberry "Late" badge and its close date shows in Raspberry dark. Won and Lost cards are compact: name, value, organization and close date. Clicking a card opens the deal's page.
+- **R-PIPE-3** Each open card shows the deal name, organization, value, a small probability bar in the stage colour with the percentage, and the close date, plus the main contact's initials. A late card has a Raspberry "Late" badge and its close date shows in Raspberry text (`--alert-ink`). Won and Lost cards are compact: name, value, organization and close date. Clicking a card opens the deal's page.
 - **R-PIPE-4** A card can be dragged to any position in any column. A thin line shows where it will land. Dropping it there saves the stage and position, and it stays exactly where it was dropped after a refresh.
 - **R-PIPE-5** Moving a card to a different column changes the deal's stage, sets its probability to the new stage's usual one, and adds a stage-change entry. Moving to Won or Lost also sets its close date to today, and a message confirms it, such as "Line 3 maintenance contract moved to Won · close date set to today". Moving a card within its own column changes only its position and adds no entry.
 - **R-PIPE-6** The column and board figures update the moment the card drops, before the save finishes (optimistic update). If the save fails, an error message shows and the board reloads from the server, which puts the card back. Moves made one after another are saved in order.
@@ -189,31 +191,39 @@ The visual reference for the dashboard, pipeline and top bar is `docs/mockups/d-
 ### 6.1 Principles
 
 - **Answer first.** Every screen leads with the figure or list the user came for. The dashboard opens with money, and a record page opens with what to do next.
-- **Calm, with colour where it means something.** White panels on the pale page background. Colour marks stages, status and alerts, not decoration.
+- **Calm, with colour where it means something.** White panels on the pale page background in light mode; black panels on a deep Midnight page in dark mode. Colour marks stages, status and alerts, not decoration.
 - **One way to do each thing,** in the same place on every screen. The primary action is top right, row actions at the right end of each row.
 - **Plain words.** Short labels, sentence case, no jargon, no exclamation marks. Money always shows its currency as the `$` sign, such as `$12,500`.
 
 ### 6.2 Colour tokens
 
-| Token | Value | Use |
-|---|---|---|
-| `--page` | `#F0F4F5` | Page background |
-| `--panel` | `#FFFFFF` | Panels, cards, table, side panel |
-| `--ink` | Midnight `#073B4C` | Body text, headings |
-| `--ink-muted` | `#4E6872` (5.2:1 or better on white and on the page) | Secondary text, labels, axis text |
-| `--line` | `#E1E8EA` | Table row dividers, chart grid lines |
-| `--primary` | Sea Green `#06D6A0` | Primary button fill (Midnight text), Won, active nav marker |
-| `--primary-ink` | `#057A5B` | Sea Green text and links on white |
-| `--secondary` / `-ink` | Marigold `#FFC145` / `#8A5A00` | Qualified stage; fill / text |
-| `--tertiary` / `-ink` | Coral `#F78C6B` / `#B4471F` | Proposal stage; fill / text |
-| `--info` / `-ink` | Cerulean `#118AB2` / `#0B6A8A` | New stage, links, focus ring, the expected-revenue series |
-| `--alert` / `-ink` | Raspberry `#EF476F` / `#C2234A` | Late, overdue, delete, form errors |
-| `--neutral` / `-ink` | `#8FA3A9` / `#4E6872` | Lost stage, the "lost" bars; fill / text |
-| Top bar | White panel; tabs on `--page`, current tab white on Midnight (12.6:1) | The top bar (§6.5) |
+Every colour is a token, defined once in `frontend/src/styles.css`: the light values on `:root`, and the dark values on `:root[data-theme='dark']`, which the app sets on the `<html>` element in dark mode. Components, charts, dialogs and messages use only the tokens, never a colour of their own, so both modes come from this one table and there are no per-component dark overrides.
 
-Every dark "-ink" shade passes 4.5:1 on white. Badges use a 15% tint of the fill colour with the matching "-ink" text, which passes 4.5:1 on its tint for every colour (lowest: Sea Green and Raspberry at 4.8:1). White text goes on Cerulean or Raspberry only for large text (19px bold or 24px regular and up), since it scores under 4.5:1 (3.96:1 and 3.62:1). Sea Green, Marigold and Coral are too light for text on white, so text uses their "-ink" shades. Gradients appear in one place only: a soft fade under the revenue line on the dashboard.
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--page` | `#F0F4F5` | `#04232E` | Page background |
+| `--panel` | `#FFFFFF` | `#000000` | Panels, cards, table, side panel, dialogs, top bar |
+| `--ink` | Midnight `#073B4C` | Sea Mist `#CDD8DB` | Body text, headings |
+| `--ink-muted` | `#4E6872` | `#8FA3A9` | Secondary text, labels, axis text (5.2:1 or better on the panel and the page in both modes) |
+| `--line` | `#E1E8EA` | `#1F3D47` | Table row dividers, chart grid lines |
+| `--primary` | Sea Green `#06D6A0` | Sea Green `#06D6A0` | Primary button fill (Midnight text), Won, active nav marker |
+| `--primary-ink` | `#057A5B` | `#06D6A0` | Sea Green text and links |
+| `--secondary` / `-ink` | Marigold `#FFC145` / `#8A5A00` | `#FFC145` / `#FFC145` | Qualified stage; fill / text |
+| `--tertiary` / `-ink` | Coral `#F78C6B` / `#B4471F` | `#F78C6B` / `#F78C6B` | Proposal stage; fill / text |
+| `--info` / `-ink` | Cerulean `#118AB2` / `#0B6A8A` | `#118AB2` / `#4CB5D9` | New stage, links, the expected-revenue series |
+| `--focus` | Cerulean `#118AB2` | `#4CB5D9` | The focus ring |
+| `--alert` / `-ink` | Raspberry `#EF476F` / `#C2234A` | `#EF476F` / `#FF7A99` | Late, overdue, delete, form errors |
+| `--neutral` / `-ink` | `#8FA3A9` / `#4E6872` | `#8FA3A9` / `#8FA3A9` | Lost stage, the "lost" bars; fill / text |
+| `--negotiation` | Midnight `#073B4C` | Sea Mist `#CDD8DB` | Negotiation stage fill |
+| `--inverse` / `-ink` | Midnight `#073B4C` / `#FFFFFF` | Sea Mist `#CDD8DB` / `#000000` | Current top-bar tab, messages (R-SHELL-4); fill / text (12.6:1 light, 14.4:1 dark) |
+| `--danger-fill` | `#C2234A` | `#C2234A` | The Delete button, white text (5.8:1) |
+| `--overlay` | Midnight at 32% | Black at 60% | The dimmed page behind the side panel and dialogs |
 
-**Stage colours:** New Cerulean, Qualified Marigold, Proposal Coral, Negotiation Midnight, Won Sea Green, Lost slate. The open stages go cool to warm as a deal moves forward; this departs from the brand's series order so that New doesn't read as "won" and Raspberry stays free for alerts (late, overdue, delete). **Status colours:** Lead Cerulean, Qualified Marigold, Customer Sea Green.
+The table lists the main tokens. The tints and washes (badge tints, the pale Raspberry tint on late rows and overdue follow-ups, the pale Cerulean forecast band, hover and loading-placeholder shades) and the shadows are tokens too, worked out from the colours above for each mode: tints are 15% of the fill on white in light mode and 20% of the fill on black in dark mode.
+
+**Contrast, in both modes.** Every "-ink" shade passes 4.5:1 on the panel and on the page. Badges use a tint of the fill colour with the matching "-ink" text, which passes 4.5:1 on its tint for every colour (lowest in light: Sea Green and Raspberry at 4.8:1; lowest in dark: Lost at 6.2:1). In light mode, Sea Green, Marigold and Coral are too light for text on white, so text uses their darker "-ink" shades; in dark mode the brand colours are bright enough on black to be their own text colour, and Cerulean and Raspberry use lighter "-ink" shades (8.9:1 and 8.5:1 on black). White text goes on Cerulean or Raspberry only for large text (19px bold or 24px regular and up), since it scores under 4.5:1 (3.96:1 and 3.62:1). Gradients appear in one place only: a soft fade under the revenue line on the dashboard.
+
+**Stage colours:** New Cerulean, Qualified Marigold, Proposal Coral, Negotiation Midnight (Sea Mist in dark mode, where Midnight wouldn't show on black), Won Sea Green, Lost slate. The open stages go cool to warm as a deal moves forward; this departs from the brand's series order so that New doesn't read as "won" and Raspberry stays free for alerts (late, overdue, delete). **Status colours:** Lead Cerulean, Qualified Marigold, Customer Sea Green.
 
 ### 6.3 Type
 
@@ -226,32 +236,34 @@ Fonts load from Google Fonts (R-RUN-2), with `display=swap` so text shows at onc
 ### 6.4 Shape, space and depth
 
 - An 8px spacing grid. Panels have 24px padding, and the page has a 32px margin.
-- Panels, cards and the side panel are rounded (12px; cards 10px; buttons and inputs 8px; badges fully rounded) with **no outline**, per the brand. Depth comes from the white-on-pale contrast and one soft shadow (`0 1px 2px rgba(7,59,76,.06), 0 4px 12px rgba(7,59,76,.05)`), which grows a little on hover and while a card is dragged.
+- Panels, cards and the side panel are rounded (12px; cards 10px; buttons and inputs 8px; badges fully rounded) with **no outline**, per the brand. Depth comes from the panel-on-page contrast (white on pale in light mode, black on deep Midnight in dark mode) and one soft shadow (`0 1px 2px rgba(7,59,76,.06), 0 4px 12px rgba(7,59,76,.05)` in light mode, a deeper black shadow in dark mode), which grows a little on hover and while a card is dragged.
 - No borders on one edge of a panel, and no rule across the top of the page (brand "Avoid").
-- Focus is always visible: a 2px Cerulean ring with a 2px offset on every interactive element.
-- Motion is short (150 ms) and is turned off when the system asks for reduced motion.
+- Focus is always visible: a 2px ring in `--focus` (Cerulean `#118AB2` in light mode, light Cerulean `#4CB5D9` in dark mode) with a 2px offset on every interactive element.
+- Motion is short (150 ms) and is turned off when the system asks for reduced motion. Switching between light and dark is instant, with no colour transition.
 
 ### 6.5 Layout
 
 - Designed for 1280–1920px wide. The minimum supported width is 1024px.
-- **Top bar:** 62px tall, a white, rounded panel with a soft shadow, floating at the top of the page. On the left, the wordmark with a Midnight square holding a Sea Green "A". Then the tabs, on a pale `--page` track; the current tab is Midnight with white text. On the right, the quick-find box (pale, with a search icon and a `/` hint) and the "New deal" button (Sea Green, Midnight text).
-- **Main area**: below the top bar, the page title and the primary action share the top row; the content sits below on the pale page.
+- **Top bar:** 62px tall, a rounded `--panel` with a soft shadow, floating at the top of the page. On the left, the wordmark with a Midnight square holding a Sea Green "A", the same in both modes. Then the tabs, on a `--page` track; the current tab is `--inverse` with `--inverse-ink` text (Midnight with white in light mode, Sea Mist with black in dark mode). On the right, the quick-find box (on `--page`, with a search icon and a `/` hint), the dark mode toggle (a quiet icon button, R-SHELL-7) and the "New deal" button (Sea Green, Midnight text).
+- **Main area**: below the top bar, the page title and the primary action share the top row; the content sits below on the page.
 
 ### 6.6 Screens
 
-**Dashboard.** Row 1: "Sales at a glance" with today's date under it in serif. Row 2: the hero panel, with the four headline figures stacked in a 300px column on the left (label, the figure in JetBrains Mono, Open pipeline larger than the rest, and a small muted line under each) and the revenue line chart (380px tall) filling the rest, with its soft fade, the dashed forecast for the next 3 months on a pale Cerulean band, and a legend. Row 3: the sales funnel pyramid (half) beside the won and lost bar chart (half). Row 4: follow-ups (half), with overdue ones on a pale Raspberry tint, beside recent activity (half). The funnel's layers use each stage's colour, with labels outside the layers in Midnight. Charts use Recharts, with thin grid lines in `--line`, no chart borders and muted axis text.
+**Dashboard.** Row 1: "Sales at a glance" with today's date under it in serif. Row 2: the hero panel, with the four headline figures stacked in a 300px column on the left (label, the figure in JetBrains Mono, Open pipeline larger than the rest, and a small muted line under each) and the revenue line chart (380px tall) filling the rest, with its soft fade, the dashed forecast for the next 3 months on a pale Cerulean band, and a legend. Row 3: the sales funnel pyramid (half) beside the won and lost bar chart (half). Row 4: follow-ups (half), with overdue ones on a pale Raspberry tint, beside recent activity (half). The funnel's layers use each stage's colour, with labels outside the layers in Midnight. Charts use Recharts, with thin grid lines in `--line`, no chart borders and muted axis text. Every chart colour (lines, bars, funnel layers, dots, grid, axis text, tooltip and hover shade) comes from the tokens, so the charts switch with the mode.
 
-**Pipeline.** Under the title, a white summary panel shows Open deals, Open value, Expected revenue and Late in mono, with the hint "Drag a card to change its stage. Totals update as soon as it lands." on the right. The six columns sit on faint lanes on the pale page: the four open ones share the width, and Won and Lost are 236px. Each header has a small coloured dot, the stage name and the count, the value bar (open columns), then the value and expected revenue in mono. Cards are white, rounded and shadowed. While dragging, the card lifts (larger shadow, 2° tilt) and a 2px Cerulean line marks where it will land. Won and Lost show compact cards and the "Closed in the last 30 days · See all in Deals" note. Each column ends with "+ Add deal".
+**Pipeline.** Under the title, a summary panel shows Open deals, Open value, Expected revenue and Late in mono, with the hint "Drag a card to change its stage. Totals update as soon as it lands." on the right. The six columns sit on faint lanes on the page: the four open ones share the width, and Won and Lost are 236px. Each header has a small coloured dot, the stage name and the count, the value bar (open columns), then the value and expected revenue in mono. Cards are `--panel`, rounded and shadowed. While dragging, the card lifts (larger shadow, 2° tilt) and a 2px Cerulean line marks where it will land. Won and Lost show compact cards and the "Closed in the last 30 days · See all in Deals" note. Each column ends with "+ Add deal".
 
-**Tables.** One white panel holds the search box (left), the filter (Contacts only) and the table. Rows are 48px high with a light divider and a pale highlight on hover. Edit and Delete are icon buttons with text labels for screen readers and a tooltip; they're always visible, not only on hover, so they can be found by keyboard and touchpad alike.
+**Tables.** One panel holds the search box (left), the filter (Contacts only) and the table. Rows are 48px high with a light divider and a pale highlight on hover. Edit and Delete are icon buttons with text labels for screen readers and a tooltip; they're always visible, not only on hover, so they can be found by keyboard and touchpad alike.
 
 **Record pages.** A header panel across the top with the main facts and the Edit and Delete buttons; then a two-column layout of about 60/40: the timeline on the left, and the linked records and follow-ups on the right. The deal page's stage control sits in the header as six joined segments in the stage colours, the current one filled and the others in a light tint.
 
-**Side panel form.** 480px wide, white, sliding in from the right over a dimmed page. Fields stack in one column, with the Save button (Sea Green, Midnight text) and Cancel at the bottom, always in view.
+**Side panel form.** 480px wide, on `--panel`, sliding in from the right over the page dimmed by `--overlay`. Fields stack in one column, with the Save button (Sea Green, Midnight text) and Cancel at the bottom, always in view.
 
-**Delete dialog.** Centred, 440px, white and rounded. A Raspberry warning icon, the title, the list of consequences as short sentences, and the buttons: Cancel (focused) and Delete (Raspberry dark fill, white text, which passes 5.8:1).
+**Delete dialog.** Centred, 440px, on `--panel` and rounded, over the dimmed page. A Raspberry warning icon, the title, the list of consequences as short sentences, and the buttons: Cancel (focused) and Delete (Raspberry dark fill, white text, which passes 5.8:1).
 
-**Empty and loading states.** Lists and charts show a pale shaped placeholder while loading (skeleton), never a spinner over the whole page. An empty list says what's missing and offers the action, such as "No contacts yet. Add a contact".
+**Messages.** The confirmations and errors of R-SHELL-4 sit on `--inverse` with `--inverse-ink` text, so they stand out from the panels in either mode.
+
+**Empty and loading states.** Lists and charts show a pale shaped placeholder (a dim one in dark mode) while loading (skeleton), never a spinner over the whole page. An empty list says what's missing and offers the action, such as "No contacts yet. Add a contact".
 
 ### 6.7 Libraries
 
@@ -281,11 +293,11 @@ A test helper can build 10× the sample data (`npm run seed -- --scale 10`) to c
 ## 8. Quality
 
 - **Speed:** at 10× the sample data, every page shows its content within 1 second of navigation on a recent laptop. A search keystroke or a sort updates the table within 100 ms. A card drop updates the figures within 100 ms. The end-to-end tests check the dashboard, deals table and pipeline at 10× data.
-- **Accessibility basics:** text contrast of at least 4.5:1 (3:1 for large text); a visible focus ring; labels on all fields; every action reachable and usable by keyboard except dragging (R-PIPE-10); dialogs and the side panel trap focus and return it when closed; icons that act as buttons have names for screen readers.
+- **Accessibility basics:** text contrast of at least 4.5:1 (3:1 for large text), in light mode and in dark mode; a visible focus ring; labels on all fields; every action reachable and usable by keyboard except dragging (R-PIPE-10); dialogs and the side panel trap focus and return it when closed; icons that act as buttons have names for screen readers.
 - **Links inside a line of text** (such as the dashboard's follow-ups and recent activity) are underlined, so they're not told apart by colour alone.
 - **No console errors** or warnings in normal use.
 - **Errors:** if the backend isn't reachable, the page says "Can't reach Accountable's server. Is `npm run dev` still running?" with a Retry button. Any other failure to load a page's data shows "This page didn't load" with a Retry button, never an endless skeleton.
 
 ## 9. Not included
 
-Sign-in, user accounts or several users; dark mode or a phone layout; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data; undo; bulk edit or delete; saved filters. Making Accountable available beyond the computer it runs on is not included either.
+Sign-in, user accounts or several users; following the device's own dark mode setting; a phone layout; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data; undo; bulk edit or delete; saved filters. Making Accountable available beyond the computer it runs on is not included either.

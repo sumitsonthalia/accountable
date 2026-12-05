@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query'
 import { Command } from 'cmdk'
-import { Plus, Search } from 'lucide-react'
+import { Moon, Plus, Search, Sun } from 'lucide-react'
 import { Tooltip } from 'radix-ui'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -24,7 +24,8 @@ import { DealFormPanel } from './forms'
 import { OrganizationPage, OrganizationsPage } from './Organizations'
 import Pipeline from './Pipeline'
 import './styles.css'
-import { NotFound, ServerDown, Skeleton, Toasts } from './ui'
+import { applyTheme, readStoredTheme, setTheme, useTheme } from './theme'
+import { NotFound, ServerDown, Skeleton, Tip, Toasts } from './ui'
 
 const SECTIONS = [
   { to: '/', label: 'Dashboard' },
@@ -168,6 +169,26 @@ function QuickFind() {
   )
 }
 
+// ---------------------------------------------------------------- the dark mode toggle (R-SHELL-7)
+
+function ThemeToggle() {
+  const theme = useTheme()
+  const next = theme === 'dark' ? 'light' : 'dark'
+  const label = `Switch to ${next} mode`
+  return (
+    <Tip label={label}>
+      <button
+        type="button"
+        className="icon-button theme-toggle"
+        aria-label={label}
+        onClick={() => setTheme(next)}
+      >
+        {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+      </button>
+    </Tip>
+  )
+}
+
 // ---------------------------------------------------------------- the top bar (R-SHELL-1)
 
 function TopBar({ ready }: { ready: boolean }) {
@@ -193,6 +214,7 @@ function TopBar({ ready }: { ready: boolean }) {
         ))}
       </nav>
       {ready && <QuickFind />}
+      <ThemeToggle />
       <button
         type="button"
         className="button button-primary"
@@ -268,6 +290,9 @@ const client = new QueryClient({
     },
   },
 })
+
+// index.html's script has set the mode already; this covers a page where it didn't run.
+applyTheme(readStoredTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

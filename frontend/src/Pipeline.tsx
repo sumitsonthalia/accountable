@@ -49,6 +49,7 @@ import {
   isSamePlace,
   neighboursAt,
   plural,
+  stageColour,
 } from './lib'
 import { LateBadge, LoadError, Skeleton, errorMessage, useToast } from './ui'
 
@@ -305,10 +306,6 @@ export default function Pipeline() {
   const justDropped = useRef(false)
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
-  const fills = Object.fromEntries(meta.stages.map((s) => [s.key, s.fill])) as Record<
-    StageKey,
-    string
-  >
 
   const move = useMoveDeal({
     onFailed: (failure) =>
@@ -484,7 +481,7 @@ export default function Pipeline() {
               <BoardColumn
                 key={column.stage}
                 column={column}
-                fill={fills[column.stage]}
+                fill={stageColour(column.stage)}
                 openValue={board.totals.value}
                 today={meta.today}
                 onAdd={onAdd}
@@ -512,7 +509,7 @@ export default function Pipeline() {
           <div className={cx(cardClass(lifted.deal), 'card-overlay')}>
             <CardBody
               deal={lifted.deal}
-              fill={fills[lifted.deal.stage]}
+              fill={stageColour(lifted.deal.stage)}
               today={meta.today}
               overlay
             />

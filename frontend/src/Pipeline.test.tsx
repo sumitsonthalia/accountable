@@ -280,6 +280,16 @@ describe('pipeline board', () => {
     expect(within(beta).queryByTitle(/./)).toBeNull()
   })
 
+  it("colours each column and card with its stage's token, not the API's colour", () => {
+    renderPipeline()
+    const dot = column('New').querySelector<HTMLElement>('.column-name .dot')!
+    expect(dot.style.background).toBe('var(--stage-new)')
+    const meter = column('Qualified').querySelector<HTMLElement>('.meter i')!
+    expect(meter.style.background).toBe('var(--stage-qualified)')
+    const bar = card('Alpha rollout').querySelector<HTMLElement>('.probability-bar i')!
+    expect(bar.style.background).toBe('var(--stage-new)')
+  })
+
   it('shows closed deals as small cards with a link to the rest', () => {
     renderPipeline()
     const delta = card('Delta deal')

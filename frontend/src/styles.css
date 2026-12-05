@@ -4,13 +4,18 @@
 
 /* ---------------------------------------------------------------- tokens */
 
+/* Colours that change with the mode (spec §6.2): the light values here, the dark values in
+   the dark block below. Every token in this block has a dark value there, and nothing else in
+   this file sets a colour of its own (F-TOKENS checks both). */
 :root {
+  color-scheme: light;
+
   --page: #f0f4f5;
   --panel: #ffffff;
   --ink: #073b4c;
   --ink-muted: #4e6872;
   --line: #e1e8ea;
-  --mist: #cdd8db;
+  --placeholder: #6b8189;
 
   --primary: #06d6a0;
   --primary-ink: #057a5b;
@@ -28,13 +33,126 @@
   --alert-ink: #c2234a;
   --alert-tint: #fde3e9;
   --alert-wash: #fef3f6;
+  --late-row: #fff7f9;
   --neutral: #8fa3a9;
   --neutral-ink: #4e6872;
   --neutral-tint: #eef1f2;
-  --midnight-tint: #dae2e4;
+  --negotiation: #073b4c;
+  --negotiation-tint: #dae2e4;
+
+  /* The current tab, tooltips and messages: dark on light, light on dark. */
+  --inverse: #073b4c;
+  --inverse-ink: #ffffff;
+  --inverse-muted: #cdd8db;
+  --inverse-success: #06d6a0;
+  --inverse-alert: #ff9db4;
+  --inverse-hover: rgba(255, 255, 255, 0.1);
+  --check-ink: #ffffff;
+
+  /* Hover, track and loading shades. */
+  --hover: #e3eaec;
+  --input-hover: #e8eef0;
+  --tab-hover: rgba(7, 59, 76, 0.05);
+  --row-hover: #f7fafa;
+  --lane: rgba(7, 59, 76, 0.04);
+  --chart-hover: rgba(7, 59, 76, 0.04);
+  --meter: #dfe6e8;
+  --track: #e6ecee;
+  --skeleton: #e8eef0;
+  --skeleton-shine: #f2f6f7;
+  --focus: #118ab2;
+  --link-underline: rgb(11 106 138 / 0.35);
+  --drop-glow: rgba(17, 138, 178, 0.15);
+  --overlay: rgba(7, 59, 76, 0.32);
 
   --shadow: 0 1px 2px rgba(7, 59, 76, 0.06), 0 4px 12px rgba(7, 59, 76, 0.05);
+  --shadow-hover: 0 1px 2px rgba(7, 59, 76, 0.08), 0 6px 16px rgba(7, 59, 76, 0.09);
   --shadow-lift: 0 2px 4px rgba(7, 59, 76, 0.08), 0 12px 28px rgba(7, 59, 76, 0.16);
+  --shadow-toast: 0 10px 30px rgba(7, 59, 76, 0.25);
+}
+
+/* Dark mode (R-SHELL-7): the same tokens, with the dark values from spec §6.2. The app sets
+   data-theme="dark" on <html>; nothing else in this file changes for dark mode. Tints are 20%
+   of the fill on black. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #04232e;
+  --panel: #000000;
+  --ink: #cdd8db;
+  --ink-muted: #8fa3a9;
+  --line: #1f3d47;
+  --placeholder: #7a9097;
+
+  --primary: #06d6a0;
+  --primary-ink: #06d6a0;
+  --primary-tint: #012b20;
+  --secondary: #ffc145;
+  --secondary-ink: #ffc145;
+  --secondary-tint: #33270e;
+  --tertiary: #f78c6b;
+  --tertiary-ink: #f78c6b;
+  --tertiary-tint: #311c15;
+  --info: #118ab2;
+  --info-ink: #4cb5d9;
+  --info-tint: #031c24;
+  --alert: #ef476f;
+  --alert-ink: #ff7a99;
+  --alert-tint: #300e16;
+  --alert-wash: #1d090d;
+  --late-row: #18070b;
+  --neutral: #8fa3a9;
+  --neutral-ink: #8fa3a9;
+  --neutral-tint: #1d2122;
+  --negotiation: #cdd8db;
+  --negotiation-tint: #292b2c;
+
+  --inverse: #cdd8db;
+  --inverse-ink: #000000;
+  --inverse-muted: #3b5560;
+  --inverse-success: #057a5b;
+  --inverse-alert: #c2234a;
+  --inverse-hover: rgba(0, 0, 0, 0.08);
+  --check-ink: #000000;
+
+  --hover: #0b3340;
+  --input-hover: #0a2f3c;
+  --tab-hover: rgba(205, 216, 219, 0.08);
+  --row-hover: #0a1d23;
+  --lane: rgba(205, 216, 219, 0.04);
+  --chart-hover: rgba(205, 216, 219, 0.06);
+  --meter: #1f3d47;
+  --track: #1f3d47;
+  --skeleton: #0b2a35;
+  --skeleton-shine: #143844;
+  --focus: #4cb5d9;
+  --link-underline: rgb(76 181 217 / 0.45);
+  --drop-glow: rgba(76, 181, 217, 0.25);
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-hover: 0 1px 2px rgba(0, 0, 0, 0.6), 0 6px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.6), 0 12px 28px rgba(0, 0, 0, 0.7);
+  --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+/* The same in both modes. */
+:root {
+  --brand-mark: #073b4c; /* the wordmark's square (spec §6.5) */
+  --on-bright: #073b4c; /* Midnight text on Sea Green, Marigold and Coral fills */
+  --on-strong: #ffffff; /* white text on the dark fills below */
+  --primary-hover: #05c493;
+  --danger-fill: #c2234a;
+  --danger-hover: #a81d3f;
+  --step-new: #0b6a8a; /* the deal page's current stage, with white text */
+  --step-lost: #4e6872;
+
+  --stage-new: var(--info);
+  --stage-qualified: var(--secondary);
+  --stage-proposal: var(--tertiary);
+  --stage-negotiation: var(--negotiation);
+  --stage-won: var(--primary);
+  --stage-lost: var(--neutral);
 
   --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Instrument Serif', Georgia, serif;
@@ -124,7 +242,7 @@ svg {
 
 /* Focus is always visible: a 2px Cerulean ring with a 2px offset (spec §6.4). */
 :focus-visible {
-  outline: 2px solid var(--info);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -175,7 +293,7 @@ svg {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: var(--ink);
+  background: var(--brand-mark);
   color: var(--primary);
   font: 700 15px var(--sans);
 }
@@ -199,19 +317,32 @@ svg {
 .tab:hover {
   color: var(--ink);
   text-decoration: none;
-  background: rgba(7, 59, 76, 0.05);
+  background: var(--tab-hover);
 }
 
 .tab-on,
 .tab-on:hover {
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--inverse-ink);
 }
 
 .quickfind {
   position: relative;
   margin-left: auto;
   width: 300px;
+}
+
+/* The dark mode toggle (R-SHELL-7), between quick-find and "New deal", a little closer to
+   each than the top bar's usual gap. On the right even while quick-find is still loading. */
+.topbar .theme-toggle {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0 -12px 0 auto;
+}
+
+.topbar .quickfind + .theme-toggle {
+  margin-left: -12px;
 }
 
 .quickfind-box {
@@ -386,7 +517,7 @@ svg {
 }
 
 .button:hover {
-  background: #e3eaec;
+  background: var(--hover);
   text-decoration: none;
 }
 
@@ -402,20 +533,20 @@ svg {
 
 .button-primary {
   background: var(--primary);
-  color: var(--ink);
+  color: var(--on-bright);
 }
 
 .button-primary:hover {
-  background: #05c493;
+  background: var(--primary-hover);
 }
 
 .button-danger {
-  background: var(--alert-ink);
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-strong);
 }
 
 .button-danger:hover {
-  background: #a81d3f;
+  background: var(--danger-hover);
 }
 
 .button-quiet-danger {
@@ -478,7 +609,7 @@ svg {
 }
 
 .input:hover {
-  background: #e8eef0;
+  background: var(--input-hover);
 }
 
 /* :focus-within too, for the calendar button inside a date field. */
@@ -496,7 +627,7 @@ svg {
 }
 
 .input::placeholder {
-  color: #6b8189;
+  color: var(--placeholder);
 }
 
 .textarea {
@@ -617,7 +748,7 @@ input[type='datetime-local'].input {
   border: 0;
   border-radius: 5px;
   background: var(--panel);
-  box-shadow: inset 0 0 0 1.5px #8fa3a9;
+  box-shadow: inset 0 0 0 1.5px var(--neutral);
   cursor: pointer;
 }
 
@@ -629,7 +760,7 @@ input[type='datetime-local'].input {
 .checkbox-indicator svg {
   width: 13px;
   height: 13px;
-  color: #fff;
+  color: var(--check-ink);
   stroke-width: 3;
 }
 
@@ -662,7 +793,7 @@ input[type='datetime-local'].input {
 }
 
 .stage-negotiation {
-  background: var(--midnight-tint);
+  background: var(--negotiation-tint);
   color: var(--ink);
 }
 
@@ -699,8 +830,8 @@ input[type='datetime-local'].input {
   z-index: 80;
   padding: 5px 9px;
   border-radius: 7px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--inverse-ink);
   font-size: 12px;
   box-shadow: var(--shadow);
 }
@@ -778,7 +909,7 @@ input[type='datetime-local'].input {
 }
 
 .search-box input::placeholder {
-  color: #6b8189;
+  color: var(--placeholder);
 }
 
 .chips {
@@ -803,13 +934,13 @@ input[type='datetime-local'].input {
 
 .chip:hover {
   color: var(--ink);
-  background: #e3eaec;
+  background: var(--hover);
 }
 
 .chip-on,
 .chip-on:hover {
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--inverse-ink);
 }
 
 .chip-count {
@@ -858,7 +989,7 @@ input[type='datetime-local'].input {
 }
 
 .table tbody tr:hover {
-  background: #f7fafa;
+  background: var(--row-hover);
 }
 
 .table .numeric {
@@ -890,7 +1021,7 @@ input[type='datetime-local'].input {
 }
 
 .table tr.row-late {
-  background: #fff7f9;
+  background: var(--late-row);
 }
 
 .table tr.row-late:hover {
@@ -1016,7 +1147,7 @@ th[aria-sort] .sort-button {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(7, 59, 76, 0.32);
+  background: var(--overlay);
   animation: fade-in var(--speed) ease-out;
 }
 
@@ -1144,9 +1275,9 @@ th[aria-sort] .sort-button {
   gap: 12px;
   padding: 12px 14px 12px 16px;
   border-radius: 10px;
-  background: var(--ink);
-  color: #fff;
-  box-shadow: 0 10px 30px rgba(7, 59, 76, 0.25);
+  background: var(--inverse);
+  color: var(--inverse-ink);
+  box-shadow: var(--shadow-toast);
   font-size: 13px;
   animation: toast-in 180ms ease-out;
 }
@@ -1158,11 +1289,11 @@ th[aria-sort] .sort-button {
 .toast-icon {
   width: 18px;
   height: 18px;
-  color: var(--primary);
+  color: var(--inverse-success);
 }
 
 .toast-error .toast-icon {
-  color: #ff9db4;
+  color: var(--inverse-alert);
 }
 
 .toast-text {
@@ -1177,16 +1308,16 @@ th[aria-sort] .sort-button {
 }
 
 .toast-description {
-  color: var(--mist);
+  color: var(--inverse-muted);
 }
 
 .toast-close {
-  color: var(--mist);
+  color: var(--inverse-muted);
 }
 
 .toast-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--inverse-hover);
+  color: var(--inverse-ink);
 }
 
 @keyframes fade-in {
@@ -1314,7 +1445,7 @@ th[aria-sort] .sort-button {
 
 .meter {
   border-radius: 2px;
-  background: #dfe6e8;
+  background: var(--meter);
   overflow: hidden;
 }
 
@@ -1345,7 +1476,7 @@ th[aria-sort] .sort-button {
   min-height: 0;
   padding: 8px;
   border-radius: 12px;
-  background: rgba(7, 59, 76, 0.04);
+  background: var(--lane);
 }
 
 .cards {
@@ -1374,9 +1505,7 @@ th[aria-sort] .sort-button {
 }
 
 .card:hover {
-  box-shadow:
-    0 1px 2px rgba(7, 59, 76, 0.08),
-    0 6px 16px rgba(7, 59, 76, 0.09);
+  box-shadow: var(--shadow-hover);
 }
 
 .card:focus-within {
@@ -1475,7 +1604,7 @@ body:has(.lifted) {
 .probability-bar {
   height: 4px;
   border-radius: 2px;
-  background: #e6ecee;
+  background: var(--track);
   overflow: hidden;
 }
 
@@ -1574,7 +1703,7 @@ body:has(.lifted) {
   border-radius: 1px;
   background: var(--info);
   pointer-events: none;
-  box-shadow: 0 0 0 2px rgba(17, 138, 178, 0.15);
+  box-shadow: 0 0 0 2px var(--drop-glow);
 }
 
 /* ---------------------------------------------------------------- record pages */
@@ -1750,33 +1879,33 @@ body:has(.lifted) {
 }
 
 .stage-step[aria-current='step'].stage-new {
-  background: var(--info-ink);
-  color: #fff;
+  background: var(--step-new);
+  color: var(--on-strong);
 }
 
 .stage-step[aria-current='step'].stage-qualified {
   background: var(--secondary);
-  color: var(--ink);
+  color: var(--on-bright);
 }
 
 .stage-step[aria-current='step'].stage-proposal {
   background: var(--tertiary);
-  color: var(--ink);
+  color: var(--on-bright);
 }
 
 .stage-step[aria-current='step'].stage-negotiation {
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--inverse-ink);
 }
 
 .stage-step[aria-current='step'].stage-won {
   background: var(--primary);
-  color: var(--ink);
+  color: var(--on-bright);
 }
 
 .stage-step[aria-current='step'].stage-lost {
-  background: var(--neutral-ink);
-  color: #fff;
+  background: var(--step-lost);
+  color: var(--on-strong);
 }
 
 /* ---------------------------------------------------------------- timeline */
@@ -1961,14 +2090,14 @@ body:has(.lifted) {
 .chart-tooltip {
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--inverse-ink);
   box-shadow: var(--shadow-lift);
 }
 
 .chart-tooltip-label {
   font-size: 11px;
-  color: var(--mist);
+  color: var(--inverse-muted);
 }
 
 .chart-tooltip-value {
@@ -2062,7 +2191,7 @@ body:has(.lifted) {
 .follow-up-sub a,
 .activity-on a {
   text-decoration: underline;
-  text-decoration-color: rgb(11 106 138 / 0.35);
+  text-decoration-color: var(--link-underline);
   text-underline-offset: 2px;
 }
 
@@ -2139,7 +2268,12 @@ body:has(.lifted) {
 
 .skeleton-bar {
   border-radius: 8px;
-  background: linear-gradient(90deg, #e8eef0 0%, #f2f6f7 50%, #e8eef0 100%);
+  background: linear-gradient(
+    90deg,
+    var(--skeleton) 0%,
+    var(--skeleton-shine) 50%,
+    var(--skeleton) 100%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
