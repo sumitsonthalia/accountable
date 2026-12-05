@@ -1,0 +1,29 @@
+[project]
+name = "accountable"
+version = "0.1.0"
+description = "Accountable: a sales CRM that runs on your own computer"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "faker==40.69.0",
+    "fastapi>=0.165.1",
+    "pydantic>=2",
+    "sqlalchemy>=2",
+    "uvicorn>=0.55.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+markers = ["speed: speed checks against 10x the sample data (B-SPEED)"]
+filterwarnings = [
+    # FastAPI's own telemetry import, not ours.
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.0",
+    "pytest>=9.2.0",
+]

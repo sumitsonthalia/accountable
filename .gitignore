@@ -19,6 +19,8 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Playwright
+e2e/.data/
+e2e/screenshots/
 test-results/
 playwright-report/
 playwright/.cache/

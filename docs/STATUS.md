@@ -12,9 +12,88 @@
 
 - **Build (plan):** wrote `docs/plan.md` with the files that change, the order of work in nine phases (0 to 8, each a commit point), the risks with a fix for each, and the proof: backend and frontend unit tests, end-to-end tests and the walkthrough by hand. It treats mockup D as chosen, so D's top bar replaces the spec's sidebar. After review, the code layout was simplified to three folders (`backend/`, `frontend/`, `e2e/`) with flat files, and the pipeline board, the riskiest step, moved to straight after the API.
 
+- **Build, Phase 0 (spec matches mockup D):** `docs/spec.md` now records mockup D and why the user chose it, and the plan's eleven choices. The sidebar is replaced by D's top bar with quick-find and "New deal" (R-SHELL-1, 5 and 6), and the dashboard, funnel and pipeline follow D (R-DASH-1 and 4, R-PIPE-1 to 3, 5 and 9, §6.5 and §6.6).
+
+- **Build, Phase 1 (skeleton):** root `package.json` with `npm run dev`, `seed`, `test`, `test:backend`, `test:frontend`, `test:e2e` and `test:perf`; `pyproject.toml`, `uv.lock` and `.python-version` (Python 3.12, Faker pinned to 40.69.0); the Vite React app in `frontend/`; Playwright in `e2e/` with its own servers on ports 8100/5180 (and 8101/5181 for `perf`). Starlette's test client now wants `httpx2`, so the dev dependency is `httpx2` rather than `httpx`.
+
+- **Build, Phase 2 (data, rules and sample data):** the tables, constraints and indexes in `backend/db.py`; the business rules in `backend/logic.py`; `backend/seed.py`, which builds each deal by walking its stage history. A new database is seeded on startup. Tests: B-LOGIC (`test_logic.py`) and B-SEED (`test_seed.py`).
+
+- **Build, Phase 3 (the API):** every route in spec §5 in `backend/app.py`, with per-field 422 messages, 404s and 409s. Tests: B-API and B-SPEED (`test_api.py`). At 10× the sample data, `/api/deals` answers in about 45 ms, `/api/pipeline` in 20 ms and `/api/dashboard` in 10 ms (budget 300 ms).
+
+- **Build, Phase 4 (the pipeline board):** the shell (top bar, quick-find with `/`, "New deal", not-found and server-down screens), the API hooks in `frontend/src/api.ts`, the helpers in `frontend/src/lib.ts`, and the board in `frontend/src/Pipeline.tsx`, with mockup D's cards, column figures and summary. A drop moves the card at once and then saves; a failed save puts it back with an error. Tests: F-LIB (`lib.test.ts`), E-PIPE (`pipeline.spec.ts`, three clean runs in a row) and the drop timing from E-PERF.
+  - **Not as planned:** the plan had a `SortableContext` per column. At 10× the sample data (300 cards in New), that re-rendered every card on each drop. Instead, each column is one dnd-kit draggable that the press on a card starts. Where the card will land is worked out from the pointer and the cards' positions on screen, and the lifted card and the drop line are moved directly in the page, with no React updates until the drop. Deals keep the same objects between versions of the board (`shareBoard`), so only the moved card redraws. A drop between two full columns now reaches the screen in about **32 ms** (budget 100 ms). Cards are links that Tab reaches and Enter opens; the keyboard way to change stage is the deal page's stage control (Phase 6), as R-PIPE-10 says.
+  - The "+ Add deal" test, and the check that the deals table shows a dragged deal's new stage, wait for the forms and tables in Phase 5.
+
+- **Build, Phase 5 (tables, forms and deleting):** the Organizations, Contacts and Deals tables (search, sorting, 50 a page, the status and stage filters kept in the address), the four forms in the side panel, and deleting from a row with the counts of what happens to linked records. "+ Add deal" on the board, "New deal" and quick-find in the top bar. Tests: F-UI (`ui.test.tsx`), F-FORMS (`forms.test.tsx`), the table, form and delete parts of E-RECORDS (`records.spec.ts`), the rest of E-PIPE, and E-SMOKE without the dashboard. At 10× the sample data, a search keystroke updates the deals table in about 48 ms and a sort in 64 ms (budget 100 ms).
+  - Fixed on the way: after a delete, the dialog's counts were fetched again for the record just deleted, which gave a 404. The counts are now fetched only when the dialog opens.
+
+- **Build, Phase 6 (record pages and timeline):** the organization page (facts, summary strip, contacts and deals with "Add contact" and "Add deal"), the contact page (timeline, deals, open follow-ups with Done) and the deal page (facts, the stage control, timeline, main contact and organization). "Log activity", editing and deleting activities, and Done on follow-ups. The stage control uses the same move call as the board. Deleting from a record page goes back to its table. Tests: the record-page parts of E-RECORDS, and E-SMOKE's deleted-record address.
+  - Fixed on the way: deleting from a record page made it ask once more for the record just deleted (three 404s). React Router navigates in a transition, so closing the dialog first redrew the page. Now the dialog only navigates.
+
+- **Build, Phase 7 (dashboard):** "Sales at a glance" as in mockup D: the four headline figures beside the revenue line with its dashed 3-month forecast on a pale band, the funnel pyramid (Recharts `FunnelChart` with its own layer shape, labels outside), the won and lost bars, follow-ups with Done, and the latest 10 entries of recent activity. Every chart has a tooltip, a legend and a hidden table for screen readers; skeletons show while loading. Tests: E-DASH (`dashboard.spec.ts`) and the dashboard parts of E-SMOKE. At 10× the sample data, the dashboard, deals table and pipeline show their content in about 620, 600 and 660 ms (budget 1 second).
+  - Chart colours are the brand's. The palette checker flags two pairs, and each has a second cue. Lost is slate on purpose (spec §6.2), so it reads as grey; the legend, tooltip and hidden table back it up. The won line and the forecast are close in hue, but the forecast is dashed, covers later months on its own band, and has its own legend key.
+  - The sample data has 20 follow-ups due, so a long list scrolls inside its panel rather than stretching the page.
+
+- **Build, Phase 8 (accessibility, speed, a clean run, screenshots, the walkthrough):** the MVP is done.
+  - **E-A11Y** (`accessibility.spec.ts`, 5 tests): axe (WCAG 2.0 to 2.2, A and AA, and best practice) finds nothing on every screen, quick-find's results, the side panel (with errors, and with each list open), "Discard changes?", the delete dialog and a toast. With the keyboard alone, a deal is added, found, edited, moved with the stage control, given an activity and deleted. Focus stays inside each dialog and goes back to what opened it, and every Tab stop shows a ring.
+  - Fixed for it:
+    - The side panel and the dialogs didn't give focus back when they closed. Radix gives it back only to a `Trigger`, and these open from state. They now remember what had focus. A form panel now opens on its first field.
+    - Esc in an open search list (Organization, Main contact) closed the whole side panel. Now it closes only the list.
+    - Links inside a line of text (the dashboard's follow-ups and recent activity) were told apart only by colour. They are now underlined.
+    - The filter chips' counts were 3.9:1 contrast. They are now 5.4:1.
+    - Quick-find's box pointed at a list that wasn't in the page. The calendar button in date fields had no focus ring. The Stage and Type lists opened at the end of the page, outside the side panel; they now open inside it.
+    - A stage change was timed to the second, but an activity is entered to the minute. So an activity logged straight after a stage change showed below it. Stage changes are now timed to the minute, so entries in the same minute stay in the order they were made (new B-LOGIC test).
+  - **E-PERF** at 10× the sample data, all within budget:
+
+    | Measure | Result | Budget |
+    |---|---|---|
+    | Dashboard shows its content | 662 ms | 1 second |
+    | Deals table shows its content | 614 ms | 1 second |
+    | Pipeline shows its content | 659 ms | 1 second |
+    | A search keystroke updates the table | 40 ms | 100 ms |
+    | A sort updates the table | 64 ms | 100 ms |
+    | A drop updates the figures | 32 ms | 100 ms |
+  - **Split by job (risk 16):** `ui.tsx` had grown past 1,000 lines. The tables (DataTable, row actions, filter chips) moved to `frontend/src/table.tsx`, the form fields to `frontend/src/fields.tsx`, and `cx` to `lib.ts`. `backend/logic.py` is 820 lines; split it by job if it grows.
+  - **A clean `npm test`:**
+    1. Copied the files git would commit into an empty folder.
+    2. Ran `npm ci`, then `npm test`, with nothing else running.
+
+    All 143 backend, 73 frontend and 43 end-to-end tests passed. The end-to-end tests also passed with `--repeat-each 2` (86 runs). The final `npm test`, after the fixes below, passed 143, 73 and 45.
+  - **E-SHOTS** (`screenshots.spec.ts`) saves the dashboard and pipeline to `e2e/screenshots/` with the real fonts, so it needs the internet.
+    - Changed to match mockup D:
+      - the top bar is 62px, not 58px
+      - the revenue chart is 380px tall, not 340px
+      - the won and lost bars are 15px with 4px gaps
+      - the recent-activity time column is narrower
+    - Different from D on purpose:
+      - links in text are underlined (above)
+      - "Open the pipeline" under the funnel is the keyboard way to do what clicking the funnel does
+      - columns scroll rather than say "23 more" (R-PIPE-9)
+      - the column bar shows each column's share of the open value (R-PIPE-1)
+  - **The walkthrough by hand, 5 December 2026:**
+    - Setup: in a fresh copy, `npm install`, `uv sync` and `npm run dev`. It printed `http://localhost:5173/`, seeded a new database and opened on the dashboard.
+    - Claude drove real Chrome through it, with the real fonts and the tests' console check, and looked at a screenshot of each screen. No person has walked through it yet.
+    - Each table: added, searched, sorted, edited and deleted. Contacts filtered by each status, and deals by stage.
+    - The pages: each record page and quick-find. A note with an overdue follow-up, and a call with a follow-up.
+    - The board: a deal dragged to Won and back, then to Lost and back, with the dashboard's figures checked after each change. A follow-up ticked done on the dashboard.
+    - Also checked: the skeletons, empty states, toasts, the side panel, the delete dialog and "Page not found".
+    - After stopping and restarting `npm run dev`, every change was still there. `npm run seed` brought back the sample data (50 organizations, 200 contacts, 250 deals).
+    - **Findings:**
+      - The console had no errors or warnings, and the server log had only the 404 that was asked for.
+      - One fix: with a filter and a search, the no-match line said "No contacts match …" when two contacts did match, but not the filter. It now names the filter, as in "No qualified contacts match …" (checked in E-RECORDS).
+      - `npm install` warns that `fsevents` has an install script it didn't run. That package only watches files on macOS, and `npm run dev` works without it.
+
+## Run, test and reset
+
+| To | Run |
+|---|---|
+| Install | `npm install` and `uv sync` (needs Node, uv and Google Chrome) |
+| Start | `npm run dev`, then open `http://localhost:5173`. A new database is made and filled with the sample data the first time. |
+| Test | `npm test`: the backend, frontend and end-to-end tests. The end-to-end tests start their own servers on other ports and their own database, so they need nothing else running and don't touch your data. `npm run test:perf` runs the speed tests at 10× the sample data. |
+| Reset | `npm run seed` puts the sample data back. It deletes everything else in the database. |
+
+The data is in `backend/data/accountable.db`. Set `ACCOUNTABLE_DB_PATH` to use another file.
+
 ## Next
 
-- Question the plan and revise it until another engineer could build from it alone.
-- Phase 0 of the plan: record mockup D and the plan's choices in `docs/spec.md`.
-
-The app hasn't been built yet, so there's nothing to run.
+- Nothing left in the plan. Worth doing next: a walkthrough by a person, which may find what a scripted one misses.

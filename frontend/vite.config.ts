@@ -1,0 +1,20 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+// PORT and ACCOUNTABLE_API_URL let the end-to-end tests run their own copy of the app.
+const port = Number(process.env.PORT ?? 5173)
+const api = process.env.ACCOUNTABLE_API_URL ?? 'http://127.0.0.1:8000'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port,
+    strictPort: true,
+    proxy: { '/api': { target: api } },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test-setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+  },
+})
