@@ -1,10 +1,11 @@
 /** The deals table with its stage filter (R-TBL, R-TBL-10) and the deal page with its stage control (R-REC-3). */
 
 import type { ColumnDef } from '@tanstack/react-table'
+import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useContacts, useDeal, useDeals, useMeta, useMoveDeal, useOrganizations, type Deal, type StageKey } from './api'
+import { keys, useContacts, useDeal, useDeals, useMeta, useMoveDeal, useOrganizations, type Deal, type StageKey } from './api'
 import { DealFormPanel, DeleteRecordDialog, TimelinePanel, type DeleteTarget } from './forms'
 import { STAGE_NAMES, STAGES, cx, expectedRevenue, formatDate, formatMoney, isOpen } from './lib'
 import { DataTable, FilterChips, RowActions, useUrlChoice } from './table'
@@ -217,13 +218,18 @@ export function DealList({ deals, today, empty }: { deals: Deal[]; today: string
  */
 function StageControl({ deal }: { deal: Deal }) {
   const toast = useToast()
+  const client = useQueryClient()
   const move = useMoveDeal({
     onFailed: (error) => toast(`The stage wasn't changed. ${errorMessage(error)}`, { tone: 'error' }),
-    onMoved: (saved, vars) =>
+    onMoved: (saved, vars) => {
+      // The saved deal goes straight into the page, so the header and the control don't show
+      // the old stage while everything reloads.
+      client.setQueryData(keys.deal(saved.id), saved)
       toast(
         `${saved.name} moved to ${STAGE_NAMES[vars.stage]}`,
         vars.stage === 'won' || vars.stage === 'lost' ? { description: 'Close date set to today' } : {},
-      ),
+      )
+    },
   })
   // Show the chosen stage at once; the page catches up when the save returns.
   const current = (move.isPending && move.variables?.stage) || deal.stage

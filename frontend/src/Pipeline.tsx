@@ -19,10 +19,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Calendar, Plus } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ApiError, isServerDown, keys, useMeta, useMoveDeal, usePipeline, type Board, type Column, type Deal, type StageKey } from './api'
+import { ApiError, keys, useMeta, useMoveDeal, usePipeline, type Board, type Column, type Deal, type StageKey } from './api'
 import { DealFormPanel } from './forms'
 import { STAGE_NAMES, applyMove, cx, formatDate, formatMoney, initials, isOpen, isSamePlace, neighboursAt, plural } from './lib'
-import { LateBadge, ServerDown, Skeleton, errorMessage, useToast } from './ui'
+import { LateBadge, LoadError, Skeleton, errorMessage, useToast } from './ui'
 
 // ---------------------------------------------------------------- cards
 
@@ -352,7 +352,7 @@ export default function Pipeline() {
 
   const onAdd = useCallback((stage: StageKey) => setAdding(stage), [])
 
-  if (error && isServerDown(error)) return <ServerDown onRetry={() => void refetch()} />
+  if (error && !board) return <LoadError error={error} onRetry={() => void refetch()} />
 
   return (
     <main className="page page-pipeline">

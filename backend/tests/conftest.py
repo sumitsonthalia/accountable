@@ -51,7 +51,7 @@ def client(tmp_path):
     engine = db.make_engine(path)
     db.create_if_missing(engine)
     engine.dispose()
-    with TestClient(create_app(path)) as test_client:
+    with TestClient(create_app(path), base_url="http://localhost") as test_client:
         yield test_client
 
 

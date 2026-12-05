@@ -310,6 +310,8 @@ export function SidePanel({
           className="side-panel"
           aria-describedby={undefined}
           {...panelFocus}
+          // R-FORM-1: Esc and Cancel close the panel; a click on the dimmed page doesn't.
+          onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
             // Esc in an open search list closes the list (SearchSelect), not the panel.
             if (event.target instanceof Element && event.target.closest('.search-select-box')) event.preventDefault()

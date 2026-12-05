@@ -433,5 +433,7 @@ describe('activity form', () => {
     expect(activityBody({ ...blank, description: 'Called', done: true }, link)).toMatchObject({ done: false, follow_up_date: null, contact_id: 4, deal_id: null })
     expect(activityBody({ ...blank, description: 'Called', done: true, follow_up_date: '2026-12-08', deal_id: '9' }, link)).toMatchObject({ done: true, deal_id: 9 })
     expect(activityBody({ ...blank, description: 'Called' }, { contact_id: null, deal_id: 5 })).toMatchObject({ deal_id: 5 })
+    // On a contact's page the Deal field decides: "No deal" unlinks the deal it had.
+    expect(activityBody({ ...blank, description: 'Called' }, { contact_id: 4, deal_id: 5 }, true)).toMatchObject({ contact_id: 4, deal_id: null })
   })
 })

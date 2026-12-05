@@ -365,7 +365,15 @@ export function dealBody(v: DealValues) {
   }
 }
 
-export function activityBody(v: ActivityValues, link: { contact_id: number | null; deal_id: number | null }) {
+/**
+ * The activity's links. With a Deal field (on a contact's page), the field decides the deal,
+ * so "No deal" unlinks it. Without one (on a deal's page), the deal is the page's.
+ */
+export function activityBody(
+  v: ActivityValues,
+  link: { contact_id: number | null; deal_id: number | null },
+  hasDealField = false,
+) {
   return {
     kind: v.kind,
     description: v.description.trim(),
@@ -373,7 +381,7 @@ export function activityBody(v: ActivityValues, link: { contact_id: number | nul
     follow_up_date: v.follow_up_date || null,
     done: v.follow_up_date ? v.done : false,
     contact_id: link.contact_id,
-    deal_id: v.deal_id ? Number(v.deal_id) : link.deal_id,
+    deal_id: v.deal_id ? Number(v.deal_id) : hasDealField ? null : link.deal_id,
   }
 }
 

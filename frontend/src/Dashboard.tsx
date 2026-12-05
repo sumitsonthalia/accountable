@@ -432,7 +432,7 @@ function FollowUps({ data }: { data: DashboardData }) {
                 </div>
                 <div className="follow-up-date">
                   {overdue
-                    ? overdueText(a.follow_up_date!, data.today)
+                    ? `${formatDay(a.follow_up_date!, data.today)} · ${overdueText(a.follow_up_date!, data.today)}`
                     : a.follow_up_date === data.today
                       ? 'Today'
                       : formatDay(a.follow_up_date!, data.today)}

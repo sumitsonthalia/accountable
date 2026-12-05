@@ -5,7 +5,9 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
+  type QueryKey,
 } from '@tanstack/react-query'
 import { shareBoard } from './lib'
 
@@ -316,18 +318,33 @@ export function useSetDone() {
     mutationFn: ({ id, done }: { id: number; done: boolean }) =>
       api<Activity>(`/activities/${id}/done`, { method: 'PATCH', body: { done } }),
     onMutate: async ({ id, done }) => {
-      // The dashboard drops a follow-up the moment it's ticked (R-DASH-5).
-      await client.cancelQueries({ queryKey: keys.dashboard })
-      const before = client.getQueryData<Dashboard>(keys.dashboard)
-      if (before && done) {
-        const follow_ups = before.follow_ups.filter((f) => f.id !== id)
-        const follow_ups_overdue = follow_ups.filter((f) => f.follow_up_date! < before.today).length
-        client.setQueryData<Dashboard>(keys.dashboard, { ...before, follow_ups, follow_ups_overdue })
+      // Every list that shows the follow-up changes the moment it's ticked: the dashboard and
+      // a contact's open follow-ups drop it (R-DASH-5), and timelines tick its box.
+      const shown = (key: QueryKey) => ['dashboard', 'contact', 'timeline'].includes(key[0] as string)
+      await client.cancelQueries({ predicate: (query) => shown(query.queryKey) })
+      const before = client.getQueriesData({ predicate: (query) => shown(query.queryKey) })
+      const dashboard = client.getQueryData<Dashboard>(keys.dashboard)
+      if (dashboard && done) {
+        const follow_ups = dashboard.follow_ups.filter((f) => f.id !== id)
+        const follow_ups_overdue = follow_ups.filter((f) => f.follow_up_date! < dashboard.today).length
+        client.setQueryData<Dashboard>(keys.dashboard, { ...dashboard, follow_ups, follow_ups_overdue })
       }
+      client.setQueriesData<ContactDetail>({ queryKey: ['contact'] }, (contact) =>
+        contact && done ? { ...contact, follow_ups: contact.follow_ups.filter((f) => f.id !== id) } : contact,
+      )
+      client.setQueriesData<InfiniteData<Timeline>>({ queryKey: ['timeline'] }, (timeline) =>
+        timeline && {
+          ...timeline,
+          pages: timeline.pages.map((page) => ({
+            ...page,
+            items: page.items.map((a) => (a.id === id ? { ...a, done } : a)),
+          })),
+        },
+      )
       return { before }
     },
     onError: (_error, _vars, context) => {
-      if (context?.before) client.setQueryData(keys.dashboard, context.before)
+      for (const [key, data] of context?.before ?? []) client.setQueryData(key, data)
     },
     onSettled: () => refreshAll(client),
   })
@@ -344,8 +361,8 @@ export interface MoveVars {
 
 /**
  * Moves a deal (risk 3). The caller applies the move to the cached board first. Moves are sent
- * one at a time, in order (`scope`). On a failure the board goes back to the snapshot and is
- * reloaded. When the last move settles, everything is reloaded from the server.
+ * one at a time, in order (`scope`). On a failure the board goes back to the snapshot (unless
+ * later moves are queued) and is reloaded. When the last move settles, everything is reloaded from the server.
  */
 export function useMoveDeal({
   onFailed,
@@ -365,7 +382,10 @@ export function useMoveDeal({
       }),
     onSuccess: (deal, vars) => onMoved?.(deal, vars),
     onError: (error, vars) => {
-      if (vars.snapshot) client.setQueryData(keys.pipeline, vars.snapshot)
+      // The snapshot is from before this move. If later moves are queued, it would undo them
+      // on screen too, so only the reload below puts the board right.
+      const later = client.isMutating({ mutationKey: ['move'] }) > 1
+      if (vars.snapshot && !later) client.setQueryData(keys.pipeline, vars.snapshot)
       onFailed(error)
       void client.invalidateQueries({ queryKey: keys.pipeline })
     },

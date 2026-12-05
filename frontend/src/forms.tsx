@@ -491,6 +491,18 @@ export function ActivityFormPanel({
   return open ? <ActivityForm activity={activity} link={link} deals={deals} onClose={onClose} /> : null
 }
 
+/**
+ * The contact's deals, plus the activity's own deal if it isn't one of them: the deal's main
+ * contact may have changed since it was logged (spec concern 7).
+ */
+function dealOptions(deals: Deal[], activity?: Activity): SearchOption[] {
+  const options: SearchOption[] = deals.map((d) => ({ value: String(d.id), label: d.name, hint: formatMoney(d.value) }))
+  if (activity?.deal_id != null && !deals.some((d) => d.id === activity.deal_id)) {
+    options.unshift({ value: String(activity.deal_id), label: activity.deal_name ?? 'Deal' })
+  }
+  return options
+}
+
 function ActivityForm({
   activity,
   link,
@@ -521,7 +533,7 @@ function ActivityForm({
   const doneId = useId()
   const submit = useSubmit(
     form,
-    (values) => save.mutateAsync({ id: activity?.id, body: activityBody(values, link) }),
+    (values) => save.mutateAsync({ id: activity?.id, body: activityBody(values, link, deals != null) }),
     () => {
       toast('Activity saved')
       onClose()
@@ -540,7 +552,7 @@ function ActivityForm({
             label="Deal"
             placeholder="No deal"
             none="No deal"
-            options={deals.map((d) => ({ value: String(d.id), label: d.name, hint: formatMoney(d.value) }))}
+            options={dealOptions(deals, activity)}
           />
         )}
         <TextInput form={form} name="follow_up_date" label="Follow-up date" type="date" />

@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
 
@@ -197,6 +198,8 @@ def _add_error_handlers(app: FastAPI) -> None:
 
 # ---------------------------------------------------------------- the app
 
+ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+
 
 def create_app(db_path: Path | None = None) -> FastAPI:
     engine = db.make_engine(db_path)
@@ -209,6 +212,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="Accountable", lifespan=lifespan)
+    # Only requests addressed to this computer: a web page that rebinds its own domain to
+    # 127.0.0.1 can't read or change the data.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     _add_error_handlers(app)
 
     def tx():

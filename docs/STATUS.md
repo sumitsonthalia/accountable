@@ -92,6 +92,19 @@
   - the pipeline's columns were 2px right of the panels above; a −2px margin on the board takes back the room its padding keeps for focus rings
   - All other differences come from the data, or are the deliberate ones listed under Phase 8. The console had no errors or warnings. `npm test` passed 143, 73 and 45 afterwards, and `e2e/screenshots/` has the new screenshots.
 
+- **Review fixes (against `docs/REVIEW.md`):**
+  - A table whose last page lost its rows (after a delete or a refetch) showed an empty body with no way out. It now shows the last page that has rows (new F-UI test).
+  - On a contact's page, choosing "No deal" when editing an activity didn't unlink its deal. It does now (new F-LIB test). The Deal list also shows the activity's own deal when the deal's main contact has since changed (spec concern 7), rather than "No deal".
+  - A failed move no longer undoes later queued moves on screen. The board is put right by the reload.
+  - The pipeline showed a skeleton forever on an error other than "server down". It now shows the same "This page didn't load" message as the other pages.
+  - Overdue follow-ups on the dashboard show their date as well as how late they are (R-DASH-5).
+  - The backend accepts only requests addressed to `localhost` or `127.0.0.1`, so a web page that rebinds its domain to this computer can't reach the data (new B-API test).
+  - Ticking Done on a contact's open follow-ups or in a timeline now shows at once, as on the dashboard, and goes back if the save fails.
+  - The deal page's stage control and stage badge no longer flick back to the old stage while the page reloads after a move: the saved deal goes straight into the page.
+  - A click outside the side panel no longer closes it; Esc and Cancel do, as R-FORM-1 says (new F-UI test).
+  - Not changed: the dashed forecast covers the next 3 calendar months, not this one, as R-DASH-2 says. The deal page's "Main contact" and "Organization" panels stay: §6.6 puts the linked records beside the timeline on every record page, and they use the lists quick-find has already loaded.
+  - `npm test` passed 144, 75 and 45.
+
 ## Run, test and reset
 
 | To | Run |

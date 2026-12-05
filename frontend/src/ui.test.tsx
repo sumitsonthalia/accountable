@@ -83,6 +83,22 @@ describe('DataTable', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
   })
 
+  it('shows the last page with rows when the rows on its page are deleted', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderUi(<CompanyTable data={companies.slice(0, 51)} />)
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(names()).toEqual(['Company 051'])
+    rerender(
+      <MemoryRouter>
+        <Tooltip.Provider>
+          <CompanyTable data={companies.slice(0, 50)} />
+        </Tooltip.Provider>
+      </MemoryRouter>,
+    )
+    expect(names()).toHaveLength(50)
+    expect(screen.getByText('Showing 1–50 of 50')).toBeInTheDocument()
+  })
+
   it('searches the chosen fields, ignoring case, and goes back to page 1', async () => {
     const user = userEvent.setup()
     renderUi(<CompanyTable />)
@@ -220,6 +236,15 @@ describe('SidePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it("doesn't close on a click outside it", async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderUi(<PanelWithField onClose={onClose} />)
+    await user.click(document.querySelector('.overlay')!)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'New organization' })).toBeInTheDocument()
   })
 
   it('asks "Discard changes?" only after typing', async () => {

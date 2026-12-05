@@ -366,7 +366,7 @@ def test_delete_counts_match_the_rows_that_changed(tmp_path):
     path = tmp_path / "impact.db"
     engine = db.make_engine(path)
     seed.seed(engine)
-    with TestClient(create_app(path)) as client:
+    with TestClient(create_app(path), base_url="http://localhost") as client:
         def total():
             with engine.connect() as conn:
                 return conn.execute(select(func.count()).select_from(activities)).scalar()
@@ -508,7 +508,7 @@ def test_dashboard_changes_after_a_win_and_a_new_follow_up(client, dashboard_dat
 def test_dashboard_on_awkward_days(tmp_path, monkeypatch, today):
     monkeypatch.setenv("ACCOUNTABLE_TODAY", today)
     path = tmp_path / "awkward.db"
-    with TestClient(create_app(path)) as client:  # a new file: created and seeded
+    with TestClient(create_app(path), base_url="http://localhost") as client:  # a new file: created and seeded
         dash = ok(client.get("/api/dashboard"))
         assert len(dash["monthly"]) == 12 and dash["monthly"][-1]["month"] == today[:7]
         assert dash["won_this_month"]["count"] >= 1
@@ -527,9 +527,9 @@ def test_dashboard_on_awkward_days(tmp_path, monkeypatch, today):
 def test_a_record_written_by_one_app_is_read_by_a_new_app(tmp_path):
     """R-RUN-5: still there after a restart."""
     path = tmp_path / "keep.db"
-    with TestClient(create_app(path)) as first:
+    with TestClient(create_app(path), base_url="http://localhost") as first:
         made = deal(first, "Kept", value=4321)
-    with TestClient(create_app(path)) as second:
+    with TestClient(create_app(path), base_url="http://localhost") as second:
         assert ok(second.get(f"/api/deals/{made['id']}"))["value"] == 4321
         assert len(ok(second.get("/api/deals"))) == 251  # not reseeded
 
@@ -538,7 +538,7 @@ def test_a_missing_database_is_created_and_seeded(tmp_path):
     """R-RUN-3."""
     path = tmp_path / "sub" / "new.db"
     assert not path.exists()
-    with TestClient(create_app(path)) as client:
+    with TestClient(create_app(path), base_url="http://localhost") as client:
         assert len(ok(client.get("/api/deals"))) == 250
         assert len(ok(client.get("/api/organizations"))) == 50
     assert path.exists()
@@ -557,7 +557,7 @@ def big_client(tmp_path_factory):
     engine = db.make_engine(path)
     seed.seed(engine, scale=10)
     engine.dispose()
-    with TestClient(create_app(path)) as client:
+    with TestClient(create_app(path), base_url="http://localhost") as client:
         yield client
 
 
@@ -572,3 +572,9 @@ def test_speed_at_10x(big_client, path):
         timings.append((time.perf_counter() - start) * 1000)
         assert response.status_code == 200
     assert statistics.median(timings) < 300, f"{path}: {timings}"
+
+
+def test_requests_for_another_host_are_refused(client):
+    """A page that rebinds its own domain to 127.0.0.1 can't reach the data."""
+    assert client.get("/api/meta").status_code == 200
+    assert client.get("/api/meta", headers={"host": "evil.example"}).status_code == 400

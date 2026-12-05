@@ -55,10 +55,15 @@ export function DataTable<T>(props: DataTableProps<T>) {
     return q ? data.filter((_, i) => index[i].includes(q)) : data
   }, [data, index, query])
 
+  // A delete or refetch can leave the page past the end: show the last page that has rows.
+  const total = rows.length
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const pageIndex = Math.min(pagination.pageIndex, pageCount - 1)
+
   const table = useReactTable({
     data: rows,
     columns,
-    state: { sorting, pagination },
+    state: { sorting, pagination: { ...pagination, pageIndex } },
     onSortingChange: (updater) => {
       setSorting(updater)
       setPagination((p) => ({ ...p, pageIndex: 0 }))
@@ -72,9 +77,6 @@ export function DataTable<T>(props: DataTableProps<T>) {
     autoResetPageIndex: false,
   })
 
-  const total = rows.length
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const pageIndex = Math.min(pagination.pageIndex, pageCount - 1)
   const first = total === 0 ? 0 : pageIndex * PAGE_SIZE + 1
   const last = Math.min(total, (pageIndex + 1) * PAGE_SIZE)
 
