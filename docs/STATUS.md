@@ -6,8 +6,12 @@
 
 - **Design (spec):** wrote `docs/spec.md` with the requirements (numbered R-…), data model, business rules, API and visual design, following `docs/BRAND.md`. All eleven concerns at the top are answered. The app is online-only, so it loads its fonts from Google Fonts (`docs/intent.md` updated to match), and money shows as `$12,500` with no "USD".
 
+- **Design (mockups):** made three mockups of the dashboard and pipeline in `docs/mockups/` (A Ledger, B Horizon, C Workbench), each with a screenshot of both screens. `docs/mockups/README.md` compares them.
+
+- **Design (mockup D):** the user liked B's dashboard and C's pipeline, so `docs/mockups/d-final.html` combines them, with the funnel as a vertical pyramid.
+
 ## Next
 
-- Make the three mockups in `docs/mockups/`.
+- Confirm mockup D, then record the choice and the reasons in `docs/spec.md`.
 
 The app hasn't been built yet, so there's nothing to run.
