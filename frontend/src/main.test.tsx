@@ -125,6 +125,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.clear()
+  delete document.documentElement.dataset.theme
   vi.unstubAllGlobals()
   act(() => {
     for (const root of mounted.splice(0)) root.unmount()
@@ -278,5 +280,89 @@ describe('quick-find', () => {
     expect(
       screen.getByRole('combobox', { name: 'Find an organization, contact or deal', hidden: true }),
     ).not.toHaveFocus()
+  })
+})
+
+describe('the dark mode toggle', () => {
+  const html = document.documentElement
+  const toggle = (name: string) => screen.getByRole('button', { name })
+
+  it('sits in the top bar between quick-find and "New deal", and starts light', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    const bar = screen.getByRole('banner')
+    const buttons = within(bar).getAllByRole('button')
+    const find = within(bar).getByRole('combobox', {
+      name: 'Find an organization, contact or deal',
+    })
+    const button = within(bar).getByRole('button', { name: 'Switch to dark mode' })
+    expect(find.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(buttons.indexOf(button)).toBe(
+      buttons.indexOf(within(bar).getByRole('button', { name: 'New deal' })) - 1,
+    )
+    expect(html).not.toHaveAttribute('data-theme', 'dark')
+  })
+
+  it('switches the whole app to dark and back with a click, showing a sun then a moon', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    expect(toggle('Switch to dark mode').querySelector('.lucide-moon')).toBeInTheDocument()
+    const requests = fetchMock.mock.calls.length
+
+    await userEvent.click(toggle('Switch to dark mode'))
+    expect(html).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('accountable-theme')).toBe('dark')
+    expect(toggle('Switch to light mode').querySelector('.lucide-sun')).toBeInTheDocument()
+    // Nothing reloaded and no data changed: the same page, and no request at all.
+    expect(screen.getByRole('heading', { name: 'Organizations' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.length).toBe(requests)
+
+    await userEvent.click(toggle('Switch to light mode'))
+    expect(html).toHaveAttribute('data-theme', 'light')
+    expect(localStorage.getItem('accountable-theme')).toBe('light')
+    expect(toggle('Switch to dark mode')).toBeInTheDocument()
+  })
+
+  it('switches with Enter and with Space', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    act(() => toggle('Switch to dark mode').focus())
+    await userEvent.keyboard('{Enter}')
+    expect(html).toHaveAttribute('data-theme', 'dark')
+    expect(toggle('Switch to light mode')).toHaveFocus()
+    await userEvent.keyboard(' ')
+    expect(html).toHaveAttribute('data-theme', 'light')
+    expect(toggle('Switch to dark mode')).toHaveFocus()
+  })
+
+  it('has a tooltip with the same words as its name', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    await userEvent.hover(toggle('Switch to dark mode'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Switch to dark mode')
+  })
+
+  it('starts dark when dark was chosen before', async () => {
+    localStorage.setItem('accountable-theme', 'dark')
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    expect(html).toHaveAttribute('data-theme', 'dark')
+    expect(toggle('Switch to light mode')).toBeInTheDocument()
+  })
+
+  it('keeps an open form, and what was typed in it, when the mode changes', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    await userEvent.click(screen.getByRole('button', { name: 'New deal' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New deal' })
+    const name = within(dialog).getAllByRole('textbox')[0]
+    await userEvent.type(name, 'Typed before the switch')
+    // The open panel covers the toggle (and hides it from screen readers), so switch the way
+    // its click does.
+    act(() => screen.getByRole('button', { name: 'Switch to dark mode', hidden: true }).click())
+    expect(html).toHaveAttribute('data-theme', 'dark')
+    expect(screen.getByRole('dialog', { name: 'New deal' })).toBe(dialog)
+    expect(name).toHaveValue('Typed before the switch')
+    expect(name).toBeInTheDocument()
   })
 })

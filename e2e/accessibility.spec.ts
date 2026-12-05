@@ -1,7 +1,7 @@
 /**
- * E-A11Y: axe on every screen, the side panel and the delete dialog; a deal added, edited,
- * moved, given an activity and deleted with the keyboard alone; focus kept inside dialogs and
- * returned when they close; a visible focus ring on everything Tab reaches.
+ * E-A11Y: axe on every screen, the side panel and the delete dialog, in light and dark mode; a
+ * deal added, edited, moved, given an activity and deleted with the keyboard alone; focus kept
+ * inside dialogs and returned when they close; a visible focus ring on everything Tab reaches.
  */
 
 import AxeBuilder from '@axe-core/playwright'
@@ -97,104 +97,134 @@ async function expectTrapped(page: Page, dialog: Locator, times: number) {
 
 // ---------------------------------------------------------------- axe
 
-test('axe finds no problems on any screen', async ({ page, request }) => {
-  const deals = await apiGet<
-    (Row & { organization_id: number | null; contact_id: number | null })[]
-  >(request, '/api/deals')
-  const deal = deals.find((d) => d.organization_id && d.contact_id)!
-  const screens = [
-    ['/', 'the dashboard'],
-    ['/pipeline', 'the pipeline'],
-    ['/deals', 'the deals table'],
-    ['/deals?stage=late', 'the deals table, late only'],
-    ['/contacts', 'the contacts table'],
-    ['/organizations', 'the organizations table'],
-    [`/deals/${deal.id}`, 'a deal page'],
-    [`/contacts/${deal.contact_id}`, 'a contact page'],
-    [`/organizations/${deal.organization_id}`, 'an organization page'],
-    ['/nowhere', 'page not found'],
-  ]
-  for (const [path, what] of screens) {
-    await page.goto(path)
-    await settled(page)
-    if (path === '/') await expect(page.locator('.recharts-surface').first()).toBeVisible()
-    if (path === '/pipeline') await expect(page.locator('[data-deal-id]').first()).toBeVisible()
-    await axe(page, what)
-  }
+// Every screen, dialog and message in both modes, so colour contrast is checked in dark mode too.
+for (const mode of ['light', 'dark'] as const) {
+  test.describe(`${mode} mode`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((theme) => localStorage.setItem('accountable-theme', theme), mode)
+    })
 
-  // Quick-find with results showing.
+    test(`axe finds no problems on any screen, in ${mode} mode`, async ({ page, request }) => {
+      const deals = await apiGet<
+        (Row & { organization_id: number | null; contact_id: number | null })[]
+      >(request, '/api/deals')
+      const deal = deals.find((d) => d.organization_id && d.contact_id)!
+      const screens = [
+        ['/', 'the dashboard'],
+        ['/pipeline', 'the pipeline'],
+        ['/deals', 'the deals table'],
+        ['/deals?stage=late', 'the deals table, late only'],
+        ['/contacts', 'the contacts table'],
+        ['/organizations', 'the organizations table'],
+        [`/deals/${deal.id}`, 'a deal page'],
+        [`/contacts/${deal.contact_id}`, 'a contact page'],
+        [`/organizations/${deal.organization_id}`, 'an organization page'],
+        ['/nowhere', 'page not found'],
+      ]
+      for (const [path, what] of screens) {
+        await page.goto(path)
+        await settled(page)
+        if (path === '/') await expect(page.locator('.recharts-surface').first()).toBeVisible()
+        if (path === '/pipeline') await expect(page.locator('[data-deal-id]').first()).toBeVisible()
+        await axe(page, what)
+      }
+
+      // Quick-find with results showing.
+      await page.goto('/deals')
+      await settled(page)
+      await page
+        .getByRole('combobox', { name: 'Find an organization, contact or deal' })
+        .fill(deal.name.slice(0, 4))
+      await expect(page.locator('.quickfind-item').first()).toBeVisible()
+      await axe(page, 'quick-find results')
+
+      // A table with no matches.
+      await page.keyboard.press('Escape')
+      await page.getByRole('searchbox', { name: 'Search deals' }).fill('nothing matches this')
+      await expect(page.getByText(/No deals match/)).toBeVisible()
+      await axe(page, 'a table with no matches')
+    })
+
+    test(`axe finds no problems in the side panels and the delete dialog, in ${mode} mode`, async ({
+      page,
+      request,
+    }) => {
+      const name = unique(`Axe deal ${mode} `)
+      const deal = await apiCreate<Row>(request, 'deals', { name, value: 1000, stage: 'proposal' })
+
+      // The new deal panel, with its errors showing, then with each list open.
+      await page.goto('/deals')
+      await settled(page)
+      await page.getByRole('button', { name: 'New deal' }).first().click()
+      const panel = page.getByRole('dialog', { name: 'New deal' })
+      await panel.getByRole('button', { name: 'Save' }).click()
+      await expect(panel.getByText('Enter a name')).toBeVisible()
+      await axe(page, 'the new deal panel with errors')
+
+      await panel.getByLabel('Organization', { exact: true }).click()
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await axe(page, 'the organization list in the side panel')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('listbox')).toHaveCount(0)
+
+      await panel.getByLabel(/^Stage/).click()
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await axe(page, 'the stage list in the side panel')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('listbox')).toHaveCount(0)
+
+      // Discard changes?
+      await panel.getByLabel(/^Name/).fill('Typed')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('alertdialog', { name: 'Discard changes?' })).toBeVisible()
+      await axe(page, 'the discard dialog')
+      await page.getByRole('button', { name: 'Discard' }).click()
+      await expect(panel).toHaveCount(0)
+
+      // The delete dialog.
+      await page.getByRole('searchbox', { name: 'Search deals' }).fill(name)
+      await page.getByRole('button', { name: `Delete ${name}` }).click()
+      const dialog = page.getByRole('alertdialog', { name: `Delete ${name}?` })
+      await expect(dialog.getByText('The main contact is not changed.')).toBeVisible()
+      await axe(page, 'the delete dialog')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+      // The activity panel on the deal page, and a toast.
+      await page.goto(`/deals/${deal.id}`)
+      await settled(page)
+      await page.getByRole('button', { name: 'Log activity' }).click()
+      await expect(page.getByRole('dialog', { name: 'Log activity' })).toBeVisible()
+      await axe(page, 'the log activity panel')
+      await page.keyboard.press('Escape')
+      await page
+        .getByRole('group', { name: 'Stage' })
+        .getByRole('button', { name: 'Negotiation' })
+        .click()
+      await expect(page.locator('.toast').filter({ hasText: 'moved to Negotiation' })).toBeVisible()
+      await axe(page, 'a deal page with a toast')
+    })
+  })
+}
+
+// ---------------------------------------------------------------- the dark mode toggle
+
+test('the dark mode toggle shows its focus ring in both modes', async ({ page }) => {
   await page.goto('/deals')
   await settled(page)
-  await page
-    .getByRole('combobox', { name: 'Find an organization, contact or deal' })
-    .fill(deal.name.slice(0, 4))
-  await expect(page.locator('.quickfind-item').first()).toBeVisible()
-  await axe(page, 'quick-find results')
-
-  // A table with no matches.
-  await page.keyboard.press('Escape')
-  await page.getByRole('searchbox', { name: 'Search deals' }).fill('nothing matches this')
-  await expect(page.getByText(/No deals match/)).toBeVisible()
-  await axe(page, 'a table with no matches')
-})
-
-test('axe finds no problems in the side panels and the delete dialog', async ({
-  page,
-  request,
-}) => {
-  const name = unique('Axe deal ')
-  const deal = await apiCreate<Row>(request, 'deals', { name, value: 1000, stage: 'proposal' })
-
-  // The new deal panel, with its errors showing, then with each list open.
-  await page.goto('/deals')
-  await settled(page)
-  await page.getByRole('button', { name: 'New deal' }).first().click()
-  const panel = page.getByRole('dialog', { name: 'New deal' })
-  await panel.getByRole('button', { name: 'Save' }).click()
-  await expect(panel.getByText('Enter a name')).toBeVisible()
-  await axe(page, 'the new deal panel with errors')
-
-  await panel.getByLabel('Organization', { exact: true }).click()
-  await expect(page.getByRole('listbox')).toBeVisible()
-  await axe(page, 'the organization list in the side panel')
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('listbox')).toHaveCount(0)
-
-  await panel.getByLabel(/^Stage/).click()
-  await expect(page.getByRole('listbox')).toBeVisible()
-  await axe(page, 'the stage list in the side panel')
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('listbox')).toHaveCount(0)
-
-  // Discard changes?
-  await panel.getByLabel(/^Name/).fill('Typed')
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('alertdialog', { name: 'Discard changes?' })).toBeVisible()
-  await axe(page, 'the discard dialog')
-  await page.getByRole('button', { name: 'Discard' }).click()
-  await expect(panel).toHaveCount(0)
-
-  // The delete dialog.
-  await page.getByRole('searchbox', { name: 'Search deals' }).fill(name)
-  await page.getByRole('button', { name: `Delete ${name}` }).click()
-  const dialog = page.getByRole('alertdialog', { name: `Delete ${name}?` })
-  await expect(dialog.getByText('The main contact is not changed.')).toBeVisible()
-  await axe(page, 'the delete dialog')
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-
-  // The activity panel on the deal page, and a toast.
-  await page.goto(`/deals/${deal.id}`)
-  await settled(page)
-  await page.getByRole('button', { name: 'Log activity' }).click()
-  await expect(page.getByRole('dialog', { name: 'Log activity' })).toBeVisible()
-  await axe(page, 'the log activity panel')
-  await page.keyboard.press('Escape')
-  await page
-    .getByRole('group', { name: 'Stage' })
-    .getByRole('button', { name: 'Negotiation' })
-    .click()
-  await expect(page.locator('.toast').filter({ hasText: 'moved to Negotiation' })).toBeVisible()
-  await axe(page, 'a deal page with a toast')
+  const ring = (target: Locator) =>
+    target.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`
+    })
+  await page.getByRole('combobox', { name: 'Find an organization, contact or deal' }).focus()
+  await page.keyboard.press('Tab')
+  const toDark = page.getByRole('button', { name: 'Switch to dark mode' })
+  await expect(toDark).toBeFocused()
+  expect(await ring(toDark)).toBe('solid 2px rgb(17, 138, 178)')
+  await page.keyboard.press('Enter')
+  const toLight = page.getByRole('button', { name: 'Switch to light mode' })
+  await expect(toLight).toBeFocused()
+  expect(await ring(toLight)).toBe('solid 2px rgb(76, 181, 217)')
 })
 
 // ---------------------------------------------------------------- the keyboard alone

@@ -260,7 +260,22 @@ describe('revenue chart', () => {
     expect(within(hero).getByText('Revenue won by month')).toBeVisible()
     const svg = hero.querySelector('svg.recharts-surface')!
     expect(svg).toBeInTheDocument()
-    expect(svg.querySelector('.recharts-area-curve')).toHaveAttribute('stroke', '#057A5B')
+    // Colours are tokens, so the chart follows light and dark mode (spec §6.6).
+    expect(svg.querySelector('.recharts-area-curve')).toHaveAttribute(
+      'stroke',
+      'var(--primary-ink)',
+    )
+    expect(svg.querySelector('.recharts-line-curve')).toHaveAttribute('stroke', 'var(--info)')
+    expect(svg.querySelector('.recharts-cartesian-grid line')).toHaveAttribute(
+      'stroke',
+      'var(--line)',
+    )
+    expect(svg.querySelector('.recharts-cartesian-axis-tick-value')).toHaveAttribute(
+      'fill',
+      'var(--ink-muted)',
+    )
+    expect(svg.querySelector('stop')).toHaveAttribute('stop-color', 'var(--primary)')
+    expect(svg.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i)
     expect(svg.querySelector('.recharts-line-curve')).toHaveAttribute('stroke-dasharray', '5 6')
     // The pale forecast band.
     expect(svg.querySelector('rect[rx="6"]')).toBeInTheDocument()
@@ -304,14 +319,14 @@ describe('sales funnel', () => {
     expect(within(funnel).getAllByText('Every deal').length).toBeGreaterThan(0)
   })
 
-  it('draws a layer per stage in the stage colour', () => {
+  it("draws a layer per stage in the stage's token, not the API's colour", () => {
     renderDashboard()
     const funnel = screen.getByRole('region', { name: 'Sales funnel' })
     const layers = funnel.querySelectorAll('svg path[stroke-linejoin="round"]')
     expect([...layers].map((p) => p.getAttribute('fill'))).toEqual([
-      '#000000',
-      '#000001',
-      '#000004',
+      'var(--stage-new)',
+      'var(--stage-qualified)',
+      'var(--stage-won)',
     ])
   })
 
@@ -351,6 +366,16 @@ describe('deals won and lost', () => {
       ['Nov 2026', '3', '0'],
       ['Dec 2026', '1', '1'],
     ])
+  })
+
+  it('draws won bars in Sea Green and lost bars in slate, as tokens', () => {
+    renderDashboard()
+    const panel = screen.getByRole('region', { name: 'Deals won and lost' })
+    const fills = [...panel.querySelectorAll('.recharts-bar-rectangle path')].map((p) =>
+      p.getAttribute('fill'),
+    )
+    expect(new Set(fills)).toEqual(new Set(['var(--primary)', 'var(--neutral)']))
+    expect(panel.querySelector('svg')!.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i)
   })
 
   it('shows the month in the tooltip', async () => {

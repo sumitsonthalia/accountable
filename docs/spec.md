@@ -210,7 +210,8 @@ Every colour is a token, defined once in `frontend/src/styles.css`: the light va
 | `--primary-ink` | `#057A5B` | `#06D6A0` | Sea Green text and links |
 | `--secondary` / `-ink` | Marigold `#FFC145` / `#8A5A00` | `#FFC145` / `#FFC145` | Qualified stage; fill / text |
 | `--tertiary` / `-ink` | Coral `#F78C6B` / `#B4471F` | `#F78C6B` / `#F78C6B` | Proposal stage; fill / text |
-| `--info` / `-ink` | Cerulean `#118AB2` / `#0B6A8A` | `#118AB2` / `#4CB5D9` | New stage, links, focus ring, the expected-revenue series |
+| `--info` / `-ink` | Cerulean `#118AB2` / `#0B6A8A` | `#118AB2` / `#4CB5D9` | New stage, links, the expected-revenue series |
+| `--focus` | Cerulean `#118AB2` | `#4CB5D9` | The focus ring |
 | `--alert` / `-ink` | Raspberry `#EF476F` / `#C2234A` | `#EF476F` / `#FF7A99` | Late, overdue, delete, form errors |
 | `--neutral` / `-ink` | `#8FA3A9` / `#4E6872` | `#8FA3A9` / `#8FA3A9` | Lost stage, the "lost" bars; fill / text |
 | `--negotiation` | Midnight `#073B4C` | Sea Mist `#CDD8DB` | Negotiation stage fill |
@@ -237,7 +238,7 @@ Fonts load from Google Fonts (R-RUN-2), with `display=swap` so text shows at onc
 - An 8px spacing grid. Panels have 24px padding, and the page has a 32px margin.
 - Panels, cards and the side panel are rounded (12px; cards 10px; buttons and inputs 8px; badges fully rounded) with **no outline**, per the brand. Depth comes from the panel-on-page contrast (white on pale in light mode, black on deep Midnight in dark mode) and one soft shadow (`0 1px 2px rgba(7,59,76,.06), 0 4px 12px rgba(7,59,76,.05)` in light mode, a deeper black shadow in dark mode), which grows a little on hover and while a card is dragged.
 - No borders on one edge of a panel, and no rule across the top of the page (brand "Avoid").
-- Focus is always visible: a 2px ring in `--info-ink` (Cerulean in light mode, light Cerulean in dark mode) with a 2px offset on every interactive element.
+- Focus is always visible: a 2px ring in `--focus` (Cerulean `#118AB2` in light mode, light Cerulean `#4CB5D9` in dark mode) with a 2px offset on every interactive element.
 - Motion is short (150 ms) and is turned off when the system asks for reduced motion. Switching between light and dark is instant, with no colour transition.
 
 ### 6.5 Layout

@@ -32,6 +32,9 @@ export const STAGE_NAMES: Record<StageKey, string> = {
   lost: 'Lost',
 }
 
+/** A stage's colour, as its token (spec §6.2), so it follows light and dark mode. */
+export const stageColour = (stage: StageKey) => `var(--stage-${stage})`
+
 export const isOpen = (stage: StageKey) => stage !== 'won' && stage !== 'lost'
 
 /** Open, and the expected close date is before today. Due today isn't late. */
