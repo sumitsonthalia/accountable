@@ -19,7 +19,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { useDashboard, useMeta, useSetDone, type Activity, type Dashboard as DashboardData, type StageKey } from './api'
+import {
+  useDashboard,
+  useMeta,
+  useSetDone,
+  type Activity,
+  type Dashboard as DashboardData,
+  type StageKey,
+} from './api'
 import {
   STAGE_NAMES,
   STAGES,
@@ -44,7 +51,11 @@ const WON_FILL = '#06D6A0' // --primary
 const FORECAST = '#118AB2' // --info
 const LOST = '#8FA3A9' // --neutral
 const GRID = '#E1E8EA' // --line
-const AXIS = { fill: '#4E6872', fontSize: 11, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }
+const AXIS = {
+  fill: '#4E6872',
+  fontSize: 11,
+  fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+}
 
 // ---------------------------------------------------------------- shared chart pieces
 
@@ -62,7 +73,15 @@ function ChartTooltip({ label, lines }: { label: string; lines: string[] }) {
 }
 
 /** The same figures as a chart, as a table for screen readers (R-DASH-8). */
-function HiddenTable({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
+function HiddenTable({
+  caption,
+  head,
+  rows,
+}: {
+  caption: string
+  head: string[]
+  rows: (string | number)[][]
+}) {
   return (
     <table className="sr-only">
       <caption>{caption}</caption>
@@ -78,7 +97,15 @@ function HiddenTable({ caption, head, rows }: { caption: string; head: string[];
       <tbody>
         {rows.map((row) => (
           <tr key={String(row[0])}>
-            {row.map((cell, i) => (i === 0 ? <th key={i} scope="row">{cell}</th> : <td key={i}>{cell}</td>))}
+            {row.map((cell, i) =>
+              i === 0 ? (
+                <th key={i} scope="row">
+                  {cell}
+                </th>
+              ) : (
+                <td key={i}>{cell}</td>
+              ),
+            )}
           </tr>
         ))}
       </tbody>
@@ -114,9 +141,13 @@ function Figures({ data }: { data: DashboardData }) {
       </div>
       <div>
         <div className="figure-label">Win rate</div>
-        <div className="figure-value">{rate.percent == null ? '–' : `${Math.round(rate.percent)}%`}</div>
+        <div className="figure-value">
+          {rate.percent == null ? '–' : `${Math.round(rate.percent)}%`}
+        </div>
         <div className="figure-note">
-          {rate.won + rate.lost === 0 ? 'No deals closed in 12 months' : `${rate.won} won, ${rate.lost} lost in 12 months`}
+          {rate.won + rate.lost === 0
+            ? 'No deals closed in 12 months'
+            : `${rate.won} won, ${rate.lost} lost in 12 months`}
         </div>
       </div>
     </div>
@@ -132,12 +163,23 @@ interface RevenueRow {
 
 function RevenueChart({ data }: { data: DashboardData }) {
   const rows: RevenueRow[] = [
-    ...data.monthly.map((m) => ({ month: m.month, won: m.won_value, expected: null, forecast: false })),
-    ...data.forecast.map((f) => ({ month: f.month, won: null, expected: f.expected, forecast: true })),
+    ...data.monthly.map((m) => ({
+      month: m.month,
+      won: m.won_value,
+      expected: null,
+      forecast: false,
+    })),
+    ...data.forecast.map((f) => ({
+      month: f.month,
+      won: null,
+      expected: f.expected,
+      forecast: true,
+    })),
   ]
   // The dashed line starts from this month's point, so the two lines join.
   const lastActual = data.monthly.length - 1
-  if (lastActual >= 0 && data.forecast.length) rows[lastActual] = { ...rows[lastActual], expected: rows[lastActual].won }
+  if (lastActual >= 0 && data.forecast.length)
+    rows[lastActual] = { ...rows[lastActual], expected: rows[lastActual].won }
   const first = data.forecast[0]?.month
   const end = data.forecast.at(-1)?.month
 
@@ -156,7 +198,13 @@ function RevenueChart({ data }: { data: DashboardData }) {
           </li>
         </ul>
       </div>
-      <ComposedChart responsive style={{ width: '100%', height: 380 }} data={rows} margin={{ top: 16, right: 4, bottom: 0, left: 0 }} title="Revenue won by month, and expected for the next 3 months">
+      <ComposedChart
+        responsive
+        style={{ width: '100%', height: 380 }}
+        data={rows}
+        margin={{ top: 16, right: 4, bottom: 0, left: 0 }}
+        title="Revenue won by month, and expected for the next 3 months"
+      >
         <defs>
           <linearGradient id="won-fade" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={WON_FILL} stopOpacity={0.32} />
@@ -169,24 +217,64 @@ function RevenueChart({ data }: { data: DashboardData }) {
             x1={first}
             x2={end}
             ifOverflow="visible"
-            shape={({ x, y, width, height }: { x?: number; y?: number; width?: number; height?: number }) => {
+            shape={({
+              x,
+              y,
+              width,
+              height,
+            }: {
+              x?: number
+              y?: number
+              width?: number
+              height?: number
+            }) => {
               // A pale band behind the forecast months, from halfway after this month to the edge.
               const step = (width ?? 0) / Math.max(1, data.forecast.length - 1)
-              return <rect x={(x ?? 0) - step / 2} y={y} width={(width ?? 0) + step / 2 + 16} height={height} rx={6} fill={FORECAST} fillOpacity={0.05} />
+              return (
+                <rect
+                  x={(x ?? 0) - step / 2}
+                  y={y}
+                  width={(width ?? 0) + step / 2 + 16}
+                  height={height}
+                  rx={6}
+                  fill={FORECAST}
+                  fillOpacity={0.05}
+                />
+              )
             }}
           />
         )}
-        <XAxis dataKey="month" tickFormatter={monthLabel} axisLine={false} tickLine={false} tick={AXIS} tickMargin={8} padding={{ left: 0, right: 12 }} />
-        <YAxis tickFormatter={formatMoneyShort} axisLine={false} tickLine={false} tick={AXIS} width={52} />
+        <XAxis
+          dataKey="month"
+          tickFormatter={monthLabel}
+          axisLine={false}
+          tickLine={false}
+          tick={AXIS}
+          tickMargin={8}
+          padding={{ left: 0, right: 12 }}
+        />
+        <YAxis
+          tickFormatter={formatMoneyShort}
+          axisLine={false}
+          tickLine={false}
+          tick={AXIS}
+          width={52}
+        />
         <Tooltip
           cursor={{ stroke: WON_LINE, strokeDasharray: '2 3' }}
           content={({ active, payload }) => {
             const row = active ? (payload?.[0]?.payload as RevenueRow | undefined) : undefined
             if (!row) return null
             return row.forecast ? (
-              <ChartTooltip label={monthYear(row.month)} lines={[`${formatMoney(row.expected ?? 0)} expected`]} />
+              <ChartTooltip
+                label={monthYear(row.month)}
+                lines={[`${formatMoney(row.expected ?? 0)} expected`]}
+              />
             ) : (
-              <ChartTooltip label={monthYear(row.month)} lines={[`${formatMoney(row.won ?? 0)} won`]} />
+              <ChartTooltip
+                label={monthYear(row.month)}
+                lines={[`${formatMoney(row.won ?? 0)} won`]}
+              />
             )
           }}
         />
@@ -242,7 +330,15 @@ interface FunnelRow {
 }
 
 /** One layer: a trapezoid with a 2px gap above and below, and softened corners. */
-function Layer(props: { x?: number; y?: number; upperWidth?: number; lowerWidth?: number; height?: number; payload?: FunnelRow; last?: boolean }) {
+function Layer(props: {
+  x?: number
+  y?: number
+  upperWidth?: number
+  lowerWidth?: number
+  height?: number
+  payload?: FunnelRow
+  last?: boolean
+}) {
   const { x = 0, y = 0, upperWidth = 0, height = 0, payload } = props
   if (!payload) return null
   const centre = x + upperWidth / 2
@@ -263,13 +359,20 @@ function Layer(props: { x?: number; y?: number; upperWidth?: number; lowerWidth?
 
 function SalesFunnel({ data, fills }: { data: DashboardData; fills: Record<StageKey, string> }) {
   const navigate = useNavigate()
-  const rows: FunnelRow[] = data.funnel.map((f) => ({ ...f, name: STAGE_NAMES[f.stage], fill: fills[f.stage] }))
-  const share = (f: FunnelRow) => (f.conversion == null ? 'Every deal' : `${Math.round(f.conversion)}% of previous`)
+  const rows: FunnelRow[] = data.funnel.map((f) => ({
+    ...f,
+    name: STAGE_NAMES[f.stage],
+    fill: fills[f.stage],
+  }))
+  const share = (f: FunnelRow) =>
+    f.conversion == null ? 'Every deal' : `${Math.round(f.conversion)}% of previous`
   return (
     <section className="panel" aria-labelledby="funnel-title">
       <div className="panel-head">
         <h2 id="funnel-title">Sales funnel</h2>
-        <span className="panel-sub">Value reaching each stage · open deals and deals closed in the last 12 months</span>
+        <span className="panel-sub">
+          Value reaching each stage · open deals and deals closed in the last 12 months
+        </span>
       </div>
       <div className="funnel">
         <ol className="funnel-labels" aria-hidden="true">
@@ -292,10 +395,22 @@ function SalesFunnel({ data, fills }: { data: DashboardData; fills: Record<Stage
             cursor={false}
             content={({ active, payload }) => {
               const row = active ? (payload?.[0]?.payload as FunnelRow | undefined) : undefined
-              return row ? <ChartTooltip label={row.name} lines={[`${formatMoney(row.value)} · ${plural(row.count, 'deal')}`, share(row)]} /> : null
+              return row ? (
+                <ChartTooltip
+                  label={row.name}
+                  lines={[`${formatMoney(row.value)} · ${plural(row.count, 'deal')}`, share(row)]}
+                />
+              ) : null
             }}
           />
-          <Funnel dataKey="value" nameKey="name" data={rows} lastShapeType="rectangle" shape={Layer} isAnimationActive={false} />
+          <Funnel
+            dataKey="value"
+            nameKey="name"
+            data={rows}
+            lastShapeType="rectangle"
+            shape={Layer}
+            isAnimationActive={false}
+          />
         </FunnelChart>
         <ol className="funnel-values" aria-hidden="true">
           {rows.map((f) => (
@@ -345,17 +460,44 @@ function WonLostChart({ data }: { data: DashboardData }) {
         title="Deals won and lost each month"
       >
         <CartesianGrid vertical={false} stroke={GRID} />
-        <XAxis dataKey="month" tickFormatter={monthLabel} axisLine={false} tickLine={false} tick={AXIS} />
+        <XAxis
+          dataKey="month"
+          tickFormatter={monthLabel}
+          axisLine={false}
+          tickLine={false}
+          tick={AXIS}
+        />
         <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={AXIS} width={32} />
         <Tooltip
           cursor={{ fill: 'rgba(7, 59, 76, 0.04)' }}
           content={({ active, payload }) => {
-            const row = active ? (payload?.[0]?.payload as DashboardData['monthly'][number] | undefined) : undefined
-            return row ? <ChartTooltip label={monthYear(row.month)} lines={[`${row.won_count} won · ${row.lost_count} lost`]} /> : null
+            const row = active
+              ? (payload?.[0]?.payload as DashboardData['monthly'][number] | undefined)
+              : undefined
+            return row ? (
+              <ChartTooltip
+                label={monthYear(row.month)}
+                lines={[`${row.won_count} won · ${row.lost_count} lost`]}
+              />
+            ) : null
           }}
         />
-        <Bar dataKey="won_count" name="Won" fill={WON_FILL} radius={[4, 4, 0, 0]} barSize={15} isAnimationActive={false} />
-        <Bar dataKey="lost_count" name="Lost" fill={LOST} radius={[4, 4, 0, 0]} barSize={15} isAnimationActive={false} />
+        <Bar
+          dataKey="won_count"
+          name="Won"
+          fill={WON_FILL}
+          radius={[4, 4, 0, 0]}
+          barSize={15}
+          isAnimationActive={false}
+        />
+        <Bar
+          dataKey="lost_count"
+          name="Lost"
+          fill={LOST}
+          radius={[4, 4, 0, 0]}
+          barSize={15}
+          isAnimationActive={false}
+        />
       </BarChart>
       <HiddenTable
         caption="Deals won and lost each month"
@@ -419,7 +561,8 @@ function FollowUps({ data }: { data: DashboardData }) {
                       { id: a.id, done },
                       {
                         onSuccess: () => toast('Follow-up done'),
-                        onError: (error) => toast(`Not saved. ${errorMessage(error)}`, { tone: 'error' }),
+                        onError: (error) =>
+                          toast(`Not saved. ${errorMessage(error)}`, { tone: 'error' }),
                       },
                     )
                   }
@@ -472,7 +615,8 @@ function RecentActivity({ data }: { data: DashboardData }) {
                     {moved && to ? (
                       <>
                         <span className="sr-only">Moved to </span>
-                        <span className={cx('pill', `stage-${to}`)}>{moved[2]}</span> from {moved[1]}
+                        <span className={cx('pill', `stage-${to}`)}>{moved[2]}</span> from{' '}
+                        {moved[1]}
                       </>
                     ) : (
                       <>
@@ -518,7 +662,10 @@ function DashboardSkeleton() {
 export default function Dashboard() {
   const meta = useMeta().data!
   const { data, error, refetch } = useDashboard()
-  const fills = Object.fromEntries(meta.stages.map((s) => [s.key, s.fill])) as Record<StageKey, string>
+  const fills = Object.fromEntries(meta.stages.map((s) => [s.key, s.fill])) as Record<
+    StageKey,
+    string
+  >
   if (error && !data) return <LoadError error={error} onRetry={() => void refetch()} />
 
   return (

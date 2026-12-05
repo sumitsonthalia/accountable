@@ -3,7 +3,8 @@
 transaction, which commits before the response is sent (R-RUN-5)."""
 
 import re
-from contextlib import asynccontextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager, asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -14,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
+from sqlalchemy import Connection
 
 from backend import db, logic, seed
 
@@ -41,7 +43,9 @@ FIELD_MESSAGES = {
     "after_id": "Choose a card",
 }
 EMAIL = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)*\.[A-Za-z]{2,}$")
-HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$")
+HOST = re.compile(
+    r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$"
+)
 
 
 def _required(message: str):
@@ -100,19 +104,26 @@ Stage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
 class Body(BaseModel):
     """Blank strings count as missing, and every field's default is checked too."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, validate_default=True, extra="ignore")
+    model_config = ConfigDict(
+        str_strip_whitespace=True, validate_default=True, extra="ignore"
+    )
 
     @model_validator(mode="before")
     @classmethod
     def _blanks_are_missing(cls, data):
         if isinstance(data, dict):
-            return {k: (None if isinstance(v, str) and not v.strip() else v) for k, v in data.items()}
+            return {
+                k: (None if isinstance(v, str) and not v.strip() else v)
+                for k, v in data.items()
+            }
         return data
 
 
 class OrganizationIn(Body):
     name: Name = None
-    website: Annotated[str | None, _max_length(300), AfterValidator(normalize_website)] = None
+    website: Annotated[
+        str | None, _max_length(300), AfterValidator(normalize_website)
+    ] = None
     industry: Annotated[str | None, _max_length(100)] = None
     notes: LongText = None
 
@@ -131,7 +142,9 @@ class DealIn(Body):
     organization_id: int | None = None
     contact_id: int | None = None
     stage: Annotated[Stage | None, _required(FIELD_MESSAGES["stage"])] = None
-    value: Annotated[int | None, _required(FIELD_MESSAGES["value"]), AfterValidator(_not_negative)] = None
+    value: Annotated[
+        int | None, _required(FIELD_MESSAGES["value"]), AfterValidator(_not_negative)
+    ] = None
     probability: Annotated[int | None, AfterValidator(_percentage)] = None
     close_date: date | None = None
 
@@ -144,10 +157,15 @@ class MoveIn(Body):
 
 class ActivityIn(Body):
     kind: Annotated[
-        Literal["note", "call", "email", "stage_change"] | None, _required(FIELD_MESSAGES["kind"])
+        Literal["note", "call", "email", "stage_change"] | None,
+        _required(FIELD_MESSAGES["kind"]),
     ] = None
-    description: Annotated[str | None, _required(FIELD_MESSAGES["description"]), _max_length(5000)] = None
-    occurred_at: Annotated[datetime | None, _required(FIELD_MESSAGES["occurred_at"])] = None
+    description: Annotated[
+        str | None, _required(FIELD_MESSAGES["description"]), _max_length(5000)
+    ] = None
+    occurred_at: Annotated[
+        datetime | None, _required(FIELD_MESSAGES["occurred_at"])
+    ] = None
     follow_up_date: date | None = None
     done: bool = False
     contact_id: int | None = None
@@ -169,10 +187,13 @@ class DoneIn(Body):
 
 
 def _invalid(errors: dict[str, str]) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"detail": "Some fields need fixing", "errors": errors})
+    return JSONResponse(
+        status_code=422, content={"detail": "Some fields need fixing", "errors": errors}
+    )
 
 
-def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+def _validation_error(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)  # registered for this class only
     errors: dict[str, str] = {}
     for error in exc.errors():
         location = [str(part) for part in error["loc"]]
@@ -188,12 +209,16 @@ def _validation_error(_request: Request, exc: RequestValidationError) -> JSONRes
 def _add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(
-        logic.NotFound, lambda _r, _e: JSONResponse(status_code=404, content={"detail": "Not found"})
+        logic.NotFound,
+        lambda _r, _e: JSONResponse(status_code=404, content={"detail": "Not found"}),
     )
     app.add_exception_handler(
-        logic.Conflict, lambda _r, e: JSONResponse(status_code=409, content={"detail": str(e)})
+        logic.Conflict,
+        lambda _r, e: JSONResponse(status_code=409, content={"detail": str(e)}),
     )
-    app.add_exception_handler(logic.Invalid, lambda _r, e: _invalid({e.field: e.message}))
+    app.add_exception_handler(
+        logic.Invalid, lambda _r, e: _invalid({e.field: e.message})
+    )
 
 
 # ---------------------------------------------------------------- the app
@@ -201,7 +226,13 @@ def _add_error_handlers(app: FastAPI) -> None:
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 
+Limit = Annotated[int, Query(ge=1, le=500)]
+Offset = Annotated[int, Query(ge=0)]
+Transaction = Callable[[], AbstractContextManager[Connection]]
+
+
 def create_app(db_path: Path | None = None) -> FastAPI:
+    """Build the app, with its routes and handlers, on the database at `db_path`."""
     engine = db.make_engine(db_path)
 
     @asynccontextmanager
@@ -217,17 +248,23 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     _add_error_handlers(app)
 
-    def tx():
+    def tx() -> AbstractContextManager[Connection]:
         return engine.begin()
-
-    Limit = Annotated[int, Query(ge=1, le=500)]
-    Offset = Annotated[int, Query(ge=0)]
 
     @app.get("/api/meta")
     def meta():
         return logic.meta()
 
-    # -- organizations
+    _add_organization_routes(app, tx)
+    _add_contact_routes(app, tx)
+    _add_deal_routes(app, tx)
+    _add_activity_routes(app, tx)
+    _add_summary_routes(app, tx)
+    return app
+
+
+def _add_organization_routes(app: FastAPI, tx: Transaction) -> None:
+    """The organization routes."""
 
     @app.get("/api/organizations")
     def list_organizations():
@@ -259,7 +296,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         with tx() as conn:
             return logic.delete_record(conn, "organization", org_id)
 
-    # -- contacts
+
+def _add_contact_routes(app: FastAPI, tx: Transaction) -> None:
+    """The contact routes."""
 
     @app.get("/api/contacts")
     def list_contacts():
@@ -296,7 +335,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         with tx() as conn:
             return logic.timeline(conn, "contact", contact_id, limit, offset)
 
-    # -- deals
+
+def _add_deal_routes(app: FastAPI, tx: Transaction) -> None:
+    """The deal routes, with moving a card on the board."""
 
     @app.get("/api/deals")
     def list_deals():
@@ -320,8 +361,11 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     @app.post("/api/deals/{deal_id}/move")
     def move_deal(deal_id: int, body: MoveIn):
+        assert body.stage is not None  # required, so validation refused a blank
         with tx() as conn:
-            return logic.move_deal(conn, deal_id, body.stage, body.before_id, body.after_id)
+            return logic.move_deal(
+                conn, deal_id, body.stage, body.before_id, body.after_id
+            )
 
     @app.get("/api/deals/{deal_id}/delete-impact")
     def deal_impact(deal_id: int):
@@ -338,7 +382,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         with tx() as conn:
             return logic.timeline(conn, "deal", deal_id, limit, offset)
 
-    # -- activities
+
+def _add_activity_routes(app: FastAPI, tx: Transaction) -> None:
+    """The activity routes."""
 
     @app.post("/api/activities", status_code=201)
     def create_activity(body: ActivityIn):
@@ -352,6 +398,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
 
     @app.patch("/api/activities/{activity_id}/done")
     def set_done(activity_id: int, body: DoneIn):
+        assert body.done is not None  # required, so validation refused a blank
         with tx() as conn:
             return logic.set_done(conn, activity_id, body.done)
 
@@ -361,7 +408,9 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             logic.delete_activity(conn, activity_id)
             return {"deleted": activity_id}
 
-    # -- the pipeline and the dashboard
+
+def _add_summary_routes(app: FastAPI, tx: Transaction) -> None:
+    """The pipeline and the dashboard."""
 
     @app.get("/api/pipeline")
     def pipeline():
@@ -372,8 +421,6 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     def dashboard():
         with tx() as conn:
             return logic.dashboard(conn)
-
-    return app
 
 
 app = create_app()

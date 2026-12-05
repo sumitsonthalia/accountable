@@ -1,4 +1,10 @@
-import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 
 // Every test fails on a console error or warning, or an uncaught page error.
 // A test that expects one (a 404 for a deleted record, a forced failed save) lists it in
@@ -55,7 +61,10 @@ export async function apiCreate<T = Record<string, unknown>>(
   return (await response.json()) as T
 }
 
-export async function apiGet<T = Record<string, unknown>>(request: APIRequestContext, path: string): Promise<T> {
+export async function apiGet<T = Record<string, unknown>>(
+  request: APIRequestContext,
+  path: string,
+): Promise<T> {
   const response = await request.get(path)
   expect(response.ok(), `${path}: ${response.status()}`).toBeTruthy()
   return (await response.json()) as T
@@ -70,7 +79,9 @@ async function centre(locator: Locator) {
   await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
   let box = await locator.boundingBox()
   for (let i = 0; i < 10; i++) {
-    await locator.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await locator.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
     const next = await locator.boundingBox()
     if (box && next && Math.abs(next.y - box.y) < 0.5 && Math.abs(next.x - box.x) < 0.5) return next
     box = next
@@ -101,7 +112,10 @@ export async function dragCard(
   const to = await centre(target)
   if (!to) throw new Error('target not visible')
   const x = to.x + to.width / 2
-  const y = where === 'above' ? to.y + Math.min(to.height * 0.25, 12) : to.y + to.height - Math.min(to.height * 0.25, 12)
+  const y =
+    where === 'above'
+      ? to.y + Math.min(to.height * 0.25, 12)
+      : to.y + to.height - Math.min(to.height * 0.25, 12)
   await page.mouse.move(x, y, { steps: 12 })
   await page.mouse.move(x, y + (where === 'above' ? -1 : 1), { steps: 2 })
   await page.waitForTimeout(80)

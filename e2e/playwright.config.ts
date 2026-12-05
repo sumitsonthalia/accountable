@@ -18,7 +18,11 @@ function localDate(d: Date): string {
 // Fixed for the whole run, so a run that crosses midnight can't change the answers.
 // Set here, in the runner, so the workers it starts read the same values.
 process.env.ACCOUNTABLE_TODAY ??= localDate(new Date())
-if (process.argv.some((arg, i, all) => arg === '--project=perf' || (arg === '--project' && all[i + 1] === 'perf'))) {
+if (
+  process.argv.some(
+    (arg, i, all) => arg === '--project=perf' || (arg === '--project' && all[i + 1] === 'perf'),
+  )
+) {
   process.env.ACCOUNTABLE_E2E_PROJECT = 'perf'
 }
 const perf = process.env.ACCOUNTABLE_E2E_PROJECT === 'perf'

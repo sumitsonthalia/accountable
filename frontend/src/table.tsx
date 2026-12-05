@@ -9,7 +9,16 @@ import {
   type ColumnDef,
   type SortingState,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Pencil, Search, Trash2 } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Search,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { cx } from './lib'
@@ -34,7 +43,18 @@ export const PAGE_SIZE = 50
 
 /** Searching, sorting and 50 rows a page, all in the browser (R-TBL-1 to 3, 7). */
 export function DataTable<T>(props: DataTableProps<T>) {
-  const { data, columns, searchText, searchLabel, noun, defaultSort, toolbar, rowClassName, resetKey, empty } = props
+  const {
+    data,
+    columns,
+    searchText,
+    searchLabel,
+    noun,
+    defaultSort,
+    toolbar,
+    rowClassName,
+    resetKey,
+    empty,
+  } = props
   const [query, setQuery] = useState('')
   const [sorting, setSorting] = useState<SortingState>(defaultSort)
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: PAGE_SIZE })
@@ -122,16 +142,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   <tr key={group.id}>
                     {group.headers.map((header) => {
                       const sorted = header.column.getIsSorted()
-                      const meta = header.column.columnDef.meta as { numeric?: boolean; actions?: boolean } | undefined
+                      const meta = header.column.columnDef.meta as
+                        { numeric?: boolean; actions?: boolean } | undefined
                       return (
                         <th
                           key={header.id}
                           className={cx(meta?.numeric && 'numeric', meta?.actions && 'actions')}
-                          aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
+                          aria-sort={
+                            sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined
+                          }
                           scope="col"
                         >
                           {header.column.getCanSort() ? (
-                            <button type="button" className="sort-button" onClick={header.column.getToggleSortingHandler()}>
+                            <button
+                              type="button"
+                              className="sort-button"
+                              onClick={header.column.getToggleSortingHandler()}
+                            >
                               {flexRender(header.column.columnDef.header, header.getContext())}
                               {sorted === 'asc' ? (
                                 <ArrowUp aria-hidden="true" />
@@ -154,9 +181,13 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 {table.getRowModel().rows.map((row) => (
                   <tr key={row.id} className={rowClassName?.(row.original)}>
                     {row.getVisibleCells().map((cell) => {
-                      const meta = cell.column.columnDef.meta as { numeric?: boolean; actions?: boolean } | undefined
+                      const meta = cell.column.columnDef.meta as
+                        { numeric?: boolean; actions?: boolean } | undefined
                       return (
-                        <td key={cell.id} className={cx(meta?.numeric && 'numeric', meta?.actions && 'actions')}>
+                        <td
+                          key={cell.id}
+                          className={cx(meta?.numeric && 'numeric', meta?.actions && 'actions')}
+                        >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       )
@@ -168,7 +199,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
           </div>
           <div className="table-foot">
             <p className="table-count">
-              Showing {first.toLocaleString('en-US')}–{last.toLocaleString('en-US')} of {total.toLocaleString('en-US')}
+              Showing {first.toLocaleString('en-US')}–{last.toLocaleString('en-US')} of{' '}
+              {total.toLocaleString('en-US')}
             </p>
             {pageCount > 1 && (
               <nav className="pager" aria-label="Pages">
@@ -203,7 +235,15 @@ export function DataTable<T>(props: DataTableProps<T>) {
 }
 
 /** Edit and Delete at the end of a row, always visible (R-TBL-5). */
-export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+export function RowActions({
+  name,
+  onEdit,
+  onDelete,
+}: {
+  name: string
+  onEdit: () => void
+  onDelete: () => void
+}) {
   return (
     <div className="row-actions">
       <Tip label="Edit">
@@ -212,7 +252,12 @@ export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: (
         </button>
       </Tip>
       <Tip label="Delete">
-        <button type="button" className="icon-button icon-danger" onClick={onDelete} aria-label={`Delete ${name}`}>
+        <button
+          type="button"
+          className="icon-button icon-danger"
+          onClick={onDelete}
+          aria-label={`Delete ${name}`}
+        >
           <Trash2 aria-hidden="true" />
         </button>
       </Tip>
@@ -232,7 +277,11 @@ export interface Chip {
  * A choice kept in the URL, such as `?status=lead`, so it survives a refresh (R-TBL-9, 10).
  * Anything not in `allowed` reads as `fallback`, which leaves the URL clean.
  */
-export function useUrlChoice(name: string, allowed: readonly string[], fallback = 'all'): [string, (value: string) => void] {
+export function useUrlChoice(
+  name: string,
+  allowed: readonly string[],
+  fallback = 'all',
+): [string, (value: string) => void] {
   const [params, setParams] = useSearchParams()
   const raw = params.get(name)
   const value = raw != null && allowed.includes(raw) ? raw : fallback
@@ -250,7 +299,17 @@ export function useUrlChoice(name: string, allowed: readonly string[], fallback 
 }
 
 /** A row of choices with counts, such as "Lead 64" (R-TBL-9, 10). The page keeps the choice in the URL. */
-export function FilterChips({ label, chips, value, onChange }: { label: string; chips: Chip[]; value: string; onChange: (value: string) => void }) {
+export function FilterChips({
+  label,
+  chips,
+  value,
+  onChange,
+}: {
+  label: string
+  chips: Chip[]
+  value: string
+  onChange: (value: string) => void
+}) {
   return (
     <div className="chips" role="group" aria-label={label}>
       {chips.map((chip) => (

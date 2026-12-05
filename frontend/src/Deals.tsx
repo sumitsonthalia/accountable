@@ -5,7 +5,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { keys, useContacts, useDeal, useDeals, useMeta, useMoveDeal, useOrganizations, type Deal, type StageKey } from './api'
+import {
+  keys,
+  useContacts,
+  useDeal,
+  useDeals,
+  useMeta,
+  useMoveDeal,
+  useOrganizations,
+  type Deal,
+  type StageKey,
+} from './api'
 import { DealFormPanel, DeleteRecordDialog, TimelinePanel, type DeleteTarget } from './forms'
 import { STAGE_NAMES, STAGES, cx, expectedRevenue, formatDate, formatMoney, isOpen } from './lib'
 import { DataTable, FilterChips, RowActions, useUrlChoice } from './table'
@@ -76,7 +86,9 @@ export function DealsPage() {
         sortUndefined: 'last',
         cell: ({ row }) =>
           row.original.organization_id ? (
-            <Link to={`/organizations/${row.original.organization_id}`}>{row.original.organization_name}</Link>
+            <Link to={`/organizations/${row.original.organization_id}`}>
+              {row.original.organization_name}
+            </Link>
           ) : null,
       },
       {
@@ -85,7 +97,9 @@ export function DealsPage() {
         accessorFn: (d) => d.contact_name ?? undefined,
         sortUndefined: 'last',
         cell: ({ row }) =>
-          row.original.contact_id ? <Link to={`/contacts/${row.original.contact_id}`}>{row.original.contact_name}</Link> : null,
+          row.original.contact_id ? (
+            <Link to={`/contacts/${row.original.contact_id}`}>{row.original.contact_name}</Link>
+          ) : null,
       },
       {
         id: 'value',
@@ -134,12 +148,22 @@ export function DealsPage() {
     [today],
   )
 
-  const shown = useMemo(() => (data && filter !== 'all' ? data.filter((d) => matches(d, filter)) : data), [data, filter])
+  const shown = useMemo(
+    () => (data && filter !== 'all' ? data.filter((d) => matches(d, filter)) : data),
+    [data, filter],
+  )
   const chips = useMemo(
     () =>
       FILTERS.map((value) => ({
         value,
-        label: value === 'all' ? 'All' : value === 'open' ? 'Open' : value === 'late' ? 'Late' : STAGE_NAMES[value as StageKey],
+        label:
+          value === 'all'
+            ? 'All'
+            : value === 'open'
+              ? 'Open'
+              : value === 'late'
+                ? 'Late'
+                : STAGE_NAMES[value as StageKey],
         count: data?.filter((d) => matches(d, value)).length ?? 0,
       })),
     [data],
@@ -162,12 +186,20 @@ export function DealsPage() {
           columns={columns}
           searchText={(d) => [d.name, d.organization_name, d.contact_name]}
           searchLabel="Search deals"
-          noun={filter === 'all' ? 'deals' : `${STAGE_NAMES[filter as StageKey]?.toLowerCase() ?? filter} deals`}
+          noun={
+            filter === 'all'
+              ? 'deals'
+              : `${STAGE_NAMES[filter as StageKey]?.toLowerCase() ?? filter} deals`
+          }
           defaultSort={[{ id: 'close_date', desc: false }]}
           resetKey={filter}
           rowClassName={(d) => (d.is_late ? 'row-late' : undefined)}
           toolbar={<FilterChips label="Stage" chips={chips} value={filter} onChange={setFilter} />}
-          empty={<EmptyState>{EMPTY[filter] ?? `No ${STAGE_NAMES[filter as StageKey].toLowerCase()} deals.`}</EmptyState>}
+          empty={
+            <EmptyState>
+              {EMPTY[filter] ?? `No ${STAGE_NAMES[filter as StageKey].toLowerCase()} deals.`}
+            </EmptyState>
+          }
         />
       ) : (
         <div className="panel table-panel">
@@ -175,7 +207,11 @@ export function DealsPage() {
         </div>
       )}
       <DealFormPanel open={adding} defaults={{ stage: 'new' }} onClose={() => setAdding(false)} />
-      <DealFormPanel open={editing != null} deal={editing ?? undefined} onClose={() => setEditing(null)} />
+      <DealFormPanel
+        open={editing != null}
+        deal={editing ?? undefined}
+        onClose={() => setEditing(null)}
+      />
       <DeleteRecordDialog kind="deals" target={deleting} onClose={() => setDeleting(null)} />
     </main>
   )
@@ -220,14 +256,17 @@ function StageControl({ deal }: { deal: Deal }) {
   const toast = useToast()
   const client = useQueryClient()
   const move = useMoveDeal({
-    onFailed: (error) => toast(`The stage wasn't changed. ${errorMessage(error)}`, { tone: 'error' }),
+    onFailed: (error) =>
+      toast(`The stage wasn't changed. ${errorMessage(error)}`, { tone: 'error' }),
     onMoved: (saved, vars) => {
       // The saved deal goes straight into the page, so the header and the control don't show
       // the old stage while everything reloads.
       client.setQueryData(keys.deal(saved.id), saved)
       toast(
         `${saved.name} moved to ${STAGE_NAMES[vars.stage]}`,
-        vars.stage === 'won' || vars.stage === 'lost' ? { description: 'Close date set to today' } : {},
+        vars.stage === 'won' || vars.stage === 'lost'
+          ? { description: 'Close date set to today' }
+          : {},
       )
     },
   })
@@ -242,7 +281,8 @@ function StageControl({ deal }: { deal: Deal }) {
           className={cx('stage-step', `stage-${stage}`)}
           aria-current={stage === current ? 'step' : undefined}
           onClick={() => {
-            if (stage !== current && !move.isPending) move.mutate({ dealId: deal.id, stage, beforeId: null, afterId: null })
+            if (stage !== current && !move.isPending)
+              move.mutate({ dealId: deal.id, stage, beforeId: null, afterId: null })
           }}
         >
           {STAGE_NAMES[stage]}
@@ -290,7 +330,8 @@ function DealPeople({ deal }: { deal: Deal }) {
             {organization.industry && <p className="muted">{organization.industry}</p>}
             {organization.website && <WebsiteLink url={organization.website} />}
             <p className="muted">
-              {organization.open_deal_count} open {organization.open_deal_count === 1 ? 'deal' : 'deals'} ·{' '}
+              {organization.open_deal_count} open{' '}
+              {organization.open_deal_count === 1 ? 'deal' : 'deals'} ·{' '}
               <span className="mono">{formatMoney(organization.open_value)}</span>
             </p>
           </div>
@@ -327,11 +368,15 @@ export function DealPage({ id }: { id: number }) {
               <span className="mono">{deal.probability}%</span>
             </Fact>
             <Fact label="Expected revenue">
-              <span className="mono">{formatMoney(expectedRevenue(deal.value, deal.probability))}</span>
+              <span className="mono">
+                {formatMoney(expectedRevenue(deal.value, deal.probability))}
+              </span>
             </Fact>
             <Fact label="Close date">
               {deal.close_date ? (
-                <span className={cx(deal.is_late && 'late-date')}>{formatDate(deal.close_date, today)}</span>
+                <span className={cx(deal.is_late && 'late-date')}>
+                  {formatDate(deal.close_date, today)}
+                </span>
               ) : (
                 <span className="muted">None</span>
               )}
@@ -344,16 +389,28 @@ export function DealPage({ id }: { id: number }) {
               )}
             </Fact>
             <Fact label="Main contact">
-              {deal.contact_id ? <Link to={`/contacts/${deal.contact_id}`}>{deal.contact_name}</Link> : <span className="muted">None</span>}
+              {deal.contact_id ? (
+                <Link to={`/contacts/${deal.contact_id}`}>{deal.contact_name}</Link>
+              ) : (
+                <span className="muted">None</span>
+              )}
             </Fact>
           </dl>
           <StageControl deal={deal} />
         </div>
-        <RecordButtons name={deal.name} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
+        <RecordButtons
+          name={deal.name}
+          onEdit={() => setEditing(true)}
+          onDelete={() => setDeleting(true)}
+        />
       </section>
 
       <div className="record-grid">
-        <TimelinePanel on="deal" id={deal.id} link={{ contact_id: deal.contact_id, deal_id: deal.id }} />
+        <TimelinePanel
+          on="deal"
+          id={deal.id}
+          link={{ contact_id: deal.contact_id, deal_id: deal.id }}
+        />
         <DealPeople deal={deal} />
       </div>
 

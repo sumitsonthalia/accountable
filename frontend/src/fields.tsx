@@ -3,7 +3,7 @@
 import { Command } from 'cmdk'
 import { Check, ChevronDown } from 'lucide-react'
 import { Checkbox as RadixCheckbox, Select as RadixSelect } from 'radix-ui'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { cx, plural } from './lib'
 
 /** A field with its visible label, required mark and error message (R-FORM-6, 7). */
@@ -92,7 +92,11 @@ export function Select({
   )
   return (
     <RadixSelect.Root value={value} onValueChange={onChange} name={name}>
-      <RadixSelect.Trigger ref={setTrigger} className="input select-trigger" {...fieldAria(id, error, required)}>
+      <RadixSelect.Trigger
+        ref={setTrigger}
+        className="input select-trigger"
+        {...fieldAria(id, error, required)}
+      >
         <RadixSelect.Value />
         <RadixSelect.Icon>
           <ChevronDown aria-hidden="true" />
@@ -154,10 +158,13 @@ export function SearchSelect({
   const [query, setQuery] = useState('')
   const buttonRef = useRef<HTMLButtonElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const selected = options.find((o) => o.value === value)
   const q = query.trim().toLowerCase()
   const matches = q
-    ? options.filter((o) => o.label.toLowerCase().includes(q) || (o.hint ?? '').toLowerCase().includes(q))
+    ? options.filter(
+        (o) => o.label.toLowerCase().includes(q) || (o.hint ?? '').toLowerCase().includes(q),
+      )
     : options
   const shown = matches.slice(0, SHOWN)
   const groups = [...new Set(shown.map((o) => o.group ?? ''))]
@@ -171,6 +178,11 @@ export function SearchSelect({
     onChange(next)
     close()
   }
+
+  // Move focus into the search box when the popup opens.
+  useEffect(() => {
+    if (open) inputRef.current?.focus()
+  }, [open])
 
   return (
     <div
@@ -209,7 +221,7 @@ export function SearchSelect({
           }}
         >
           <Command.Input
-            autoFocus
+            ref={inputRef}
             className="input search-select-input"
             value={query}
             onValueChange={setQuery}
@@ -218,25 +230,42 @@ export function SearchSelect({
           <Command.List className="search-select-list">
             <Command.Empty className="search-select-empty">No matches</Command.Empty>
             {!q && (
-              <Command.Item value="__none" onSelect={() => choose('')} className="search-select-item muted">
+              <Command.Item
+                value="__none"
+                onSelect={() => choose('')}
+                className="search-select-item muted"
+              >
                 {none}
               </Command.Item>
             )}
             {groups.map((group) => (
-              <Command.Group key={group || 'all'} heading={group || undefined} className="search-select-group">
+              <Command.Group
+                key={group || 'all'}
+                heading={group || undefined}
+                className="search-select-group"
+              >
                 {shown
                   .filter((o) => (o.group ?? '') === group)
                   .map((o) => (
-                    <Command.Item key={o.value} value={o.value} onSelect={() => choose(o.value)} className="search-select-item">
+                    <Command.Item
+                      key={o.value}
+                      value={o.value}
+                      onSelect={() => choose(o.value)}
+                      className="search-select-item"
+                    >
                       <span>{o.label}</span>
                       {o.hint && <span className="search-select-hint">{o.hint}</span>}
-                      {o.value === value && <Check aria-hidden="true" className="search-select-check" />}
+                      {o.value === value && (
+                        <Check aria-hidden="true" className="search-select-check" />
+                      )}
                     </Command.Item>
                   ))}
               </Command.Group>
             ))}
             {matches.length > SHOWN && (
-              <p className="search-select-more">Keep typing to narrow {plural(matches.length - SHOWN, 'more match', 'more matches')}</p>
+              <p className="search-select-more">
+                Keep typing to narrow {plural(matches.length - SHOWN, 'more match', 'more matches')}
+              </p>
             )}
           </Command.List>
         </Command>

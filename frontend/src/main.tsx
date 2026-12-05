@@ -6,7 +6,16 @@ import { Plus, Search } from 'lucide-react'
 import { Tooltip } from 'radix-ui'
 import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
+import {
+  BrowserRouter,
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router'
 import { ApiError, useContacts, useDeals, useMeta, useOrganizations } from './api'
 import { ContactPage, ContactsPage } from './Contacts'
 import Dashboard from './Dashboard'
@@ -37,15 +46,21 @@ function QuickFindResults({ query, onPick }: { query: string; onPick: (to: strin
   const groups = [
     {
       heading: 'Deals',
-      items: (deals ?? []).filter((d) => d.name.toLowerCase().includes(q)).map((d) => ({ to: `/deals/${d.id}`, label: d.name, hint: d.organization_name })),
+      items: (deals ?? [])
+        .filter((d) => d.name.toLowerCase().includes(q))
+        .map((d) => ({ to: `/deals/${d.id}`, label: d.name, hint: d.organization_name })),
     },
     {
       heading: 'Contacts',
-      items: (contacts ?? []).filter((c) => c.name.toLowerCase().includes(q)).map((c) => ({ to: `/contacts/${c.id}`, label: c.name, hint: c.organization_name })),
+      items: (contacts ?? [])
+        .filter((c) => c.name.toLowerCase().includes(q))
+        .map((c) => ({ to: `/contacts/${c.id}`, label: c.name, hint: c.organization_name })),
     },
     {
       heading: 'Organizations',
-      items: (organizations ?? []).filter((o) => o.name.toLowerCase().includes(q)).map((o) => ({ to: `/organizations/${o.id}`, label: o.name, hint: o.industry })),
+      items: (organizations ?? [])
+        .filter((o) => o.name.toLowerCase().includes(q))
+        .map((o) => ({ to: `/organizations/${o.id}`, label: o.name, hint: o.industry })),
     },
   ]
   if (!organizations || !contacts || !deals) return <Command.Loading>Searching…</Command.Loading>
@@ -56,7 +71,12 @@ function QuickFindResults({ query, onPick }: { query: string; onPick: (to: strin
         group.items.length ? (
           <Command.Group key={group.heading} heading={group.heading} className="quickfind-group">
             {group.items.slice(0, RESULTS_PER_GROUP).map((item) => (
-              <Command.Item key={item.to} value={item.to} onSelect={() => onPick(item.to)} className="quickfind-item">
+              <Command.Item
+                key={item.to}
+                value={item.to}
+                onSelect={() => onPick(item.to)}
+                className="quickfind-item"
+              >
                 <span className="quickfind-label">{item.label}</span>
                 {item.hint && <span className="quickfind-hint">{item.hint}</span>}
               </Command.Item>
@@ -78,7 +98,13 @@ function QuickFind() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      if (
+        e.key !== '/' ||
+        e.metaKey ||
+        e.ctrlKey ||
+        el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')
+      )
+        return
       e.preventDefault()
       inputRef.current?.focus()
     }
@@ -131,7 +157,11 @@ function QuickFind() {
           /
         </kbd>
       </div>
-      <Command.List className="quickfind-list" hidden={!showing} onMouseDown={(e) => e.preventDefault()}>
+      <Command.List
+        className="quickfind-list"
+        hidden={!showing}
+        onMouseDown={(e) => e.preventDefault()}
+      >
         {showing && <QuickFindResults query={query} onPick={pick} />}
       </Command.List>
     </Command>
@@ -152,17 +182,29 @@ function TopBar({ ready }: { ready: boolean }) {
       </Link>
       <nav className="tabs" aria-label="Sections">
         {SECTIONS.map((s) => (
-          <NavLink key={s.to} to={s.to} end={s.to === '/'} className={({ isActive }) => (isActive ? 'tab tab-on' : 'tab')}>
+          <NavLink
+            key={s.to}
+            to={s.to}
+            end={s.to === '/'}
+            className={({ isActive }) => (isActive ? 'tab tab-on' : 'tab')}
+          >
             {s.label}
           </NavLink>
         ))}
       </nav>
       {ready && <QuickFind />}
-      <button type="button" className="button button-primary" onClick={() => setAdding(true)} disabled={!ready}>
+      <button
+        type="button"
+        className="button button-primary"
+        onClick={() => setAdding(true)}
+        disabled={!ready}
+      >
         <Plus aria-hidden="true" />
         New deal
       </button>
-      {ready && <DealFormPanel open={adding} defaults={{ stage: 'new' }} onClose={() => setAdding(false)} />}
+      {ready && (
+        <DealFormPanel open={adding} defaults={{ stage: 'new' }} onClose={() => setAdding(false)} />
+      )}
     </header>
   )
 }
@@ -221,7 +263,8 @@ const client = new QueryClient({
   defaultOptions: {
     queries: {
       // A missing record or a refused request won't change on a retry; a dropped connection might.
-      retry: (count, error) => count < 1 && !(error instanceof ApiError && error.status > 0 && error.status < 500),
+      retry: (count, error) =>
+        count < 1 && !(error instanceof ApiError && error.status > 0 && error.status < 500),
     },
   },
 })

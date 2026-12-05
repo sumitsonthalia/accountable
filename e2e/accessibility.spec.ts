@@ -22,13 +22,18 @@ interface Row {
 async function axe(page: Page, what: string) {
   // Colours are only right once things have finished fading and sliding in.
   await page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
   )
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze()
   const problems = results.violations.flatMap((v) =>
-    v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(' ')}: ${n.failureSummary?.split('\n')[1]?.trim() ?? v.help}`),
+    v.nodes.map(
+      (n) =>
+        `${v.id} (${v.impact}): ${n.target.join(' ')}: ${n.failureSummary?.split('\n')[1]?.trim() ?? v.help}`,
+    ),
   )
   expect.soft(problems, `axe on ${what}`).toEqual([])
 }
@@ -82,7 +87,10 @@ async function tabTo(page: Page, target: Locator, { max = 60, back = false } = {
 async function expectTrapped(page: Page, dialog: Locator, times: number) {
   for (let i = 0; i < times; i++) {
     await page.keyboard.press(i % 3 === 2 ? 'Shift+Tab' : 'Tab')
-    expect(await dialog.evaluate((el) => el.contains(document.activeElement)), `focus inside the dialog after ${i + 1} presses`).toBe(true)
+    expect(
+      await dialog.evaluate((el) => el.contains(document.activeElement)),
+      `focus inside the dialog after ${i + 1} presses`,
+    ).toBe(true)
     expect(await missingRing(page), 'focus is visible').toBeNull()
   }
 }
@@ -90,7 +98,9 @@ async function expectTrapped(page: Page, dialog: Locator, times: number) {
 // ---------------------------------------------------------------- axe
 
 test('axe finds no problems on any screen', async ({ page, request }) => {
-  const deals = await apiGet<(Row & { organization_id: number | null; contact_id: number | null })[]>(request, '/api/deals')
+  const deals = await apiGet<
+    (Row & { organization_id: number | null; contact_id: number | null })[]
+  >(request, '/api/deals')
   const deal = deals.find((d) => d.organization_id && d.contact_id)!
   const screens = [
     ['/', 'the dashboard'],
@@ -115,7 +125,9 @@ test('axe finds no problems on any screen', async ({ page, request }) => {
   // Quick-find with results showing.
   await page.goto('/deals')
   await settled(page)
-  await page.getByRole('combobox', { name: 'Find an organization, contact or deal' }).fill(deal.name.slice(0, 4))
+  await page
+    .getByRole('combobox', { name: 'Find an organization, contact or deal' })
+    .fill(deal.name.slice(0, 4))
   await expect(page.locator('.quickfind-item').first()).toBeVisible()
   await axe(page, 'quick-find results')
 
@@ -126,7 +138,10 @@ test('axe finds no problems on any screen', async ({ page, request }) => {
   await axe(page, 'a table with no matches')
 })
 
-test('axe finds no problems in the side panels and the delete dialog', async ({ page, request }) => {
+test('axe finds no problems in the side panels and the delete dialog', async ({
+  page,
+  request,
+}) => {
   const name = unique('Axe deal ')
   const deal = await apiCreate<Row>(request, 'deals', { name, value: 1000, stage: 'proposal' })
 
@@ -174,14 +189,20 @@ test('axe finds no problems in the side panels and the delete dialog', async ({ 
   await expect(page.getByRole('dialog', { name: 'Log activity' })).toBeVisible()
   await axe(page, 'the log activity panel')
   await page.keyboard.press('Escape')
-  await page.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Negotiation' }).click()
+  await page
+    .getByRole('group', { name: 'Stage' })
+    .getByRole('button', { name: 'Negotiation' })
+    .click()
   await expect(page.locator('.toast').filter({ hasText: 'moved to Negotiation' })).toBeVisible()
   await axe(page, 'a deal page with a toast')
 })
 
 // ---------------------------------------------------------------- the keyboard alone
 
-test('with the keyboard alone: add a deal, edit it, change its stage, log an activity, delete it', async ({ page, request }) => {
+test('with the keyboard alone: add a deal, edit it, change its stage, log an activity, delete it', async ({
+  page,
+  request,
+}) => {
   const org = await apiCreate<Row>(request, 'organizations', { name: unique('Keys Org ') })
   const name = unique('Keys deal ')
   await page.goto('/deals')
@@ -209,7 +230,9 @@ test('with the keyboard alone: add a deal, edit it, change its stage, log an act
   await page.keyboard.press('Enter')
   await expect(panel).toHaveCount(0)
   await expect(newDeal).toBeFocused()
-  const created = (await apiGet<(Row & { value: number; organization_id: number })[]>(request, '/api/deals')).find((d) => d.name === name)!
+  const created = (
+    await apiGet<(Row & { value: number; organization_id: number })[]>(request, '/api/deals')
+  ).find((d) => d.name === name)!
   expect(created).toMatchObject({ value: 4200, organization_id: org.id })
 
   // Find it in the table and open it.
@@ -236,11 +259,15 @@ test('with the keyboard alone: add a deal, edit it, change its stage, log an act
   await expect(page.locator('.record-facts')).toContainText('$5,100')
 
   // Move it to Proposal with the stage control.
-  const proposal = page.getByRole('group', { name: 'Stage' }).getByRole('button', { name: 'Proposal' })
+  const proposal = page
+    .getByRole('group', { name: 'Stage' })
+    .getByRole('button', { name: 'Proposal' })
   await tabTo(page, proposal)
   await page.keyboard.press('Enter')
   await expect(proposal).toHaveAttribute('aria-current', 'step')
-  await expect(page.locator('.toast').filter({ hasText: `${name} moved to Proposal` })).toBeVisible()
+  await expect(
+    page.locator('.toast').filter({ hasText: `${name} moved to Proposal` }),
+  ).toBeVisible()
   await expect(page.locator('.timeline-list')).toContainText('Moved from New to Proposal')
 
   // Log a call.
@@ -263,7 +290,9 @@ test('with the keyboard alone: add a deal, edit it, change its stage, log an act
   await page.keyboard.press('Enter')
   await expect(activity).toHaveCount(0)
   await expect(log).toBeFocused()
-  await expect(page.locator('.timeline-list .entry-text').first()).toHaveText('Talked through the proposal')
+  await expect(page.locator('.timeline-list .entry-text').first()).toHaveText(
+    'Talked through the proposal',
+  )
 
   // Delete it: Cancel has focus, so Tab to Delete.
   const remove = page.getByRole('button', { name: `Delete ${name}`, exact: true })
@@ -280,7 +309,10 @@ test('with the keyboard alone: add a deal, edit it, change its stage, log an act
 
 // ---------------------------------------------------------------- focus in dialogs
 
-test('focus stays inside the side panel and the dialogs, and goes back when they close', async ({ page, request }) => {
+test('focus stays inside the side panel and the dialogs, and goes back when they close', async ({
+  page,
+  request,
+}) => {
   const name = unique('Trap deal ')
   await apiCreate(request, 'deals', { name, value: 500, stage: 'new' })
   await page.goto('/deals')
@@ -336,9 +368,20 @@ test('focus stays inside the side panel and the dialogs, and goes back when they
 // ---------------------------------------------------------------- focus is visible
 
 test('focus is visible on everything Tab reaches, on every screen', async ({ page, request }) => {
-  const deals = await apiGet<(Row & { organization_id: number | null; contact_id: number | null })[]>(request, '/api/deals')
+  const deals = await apiGet<
+    (Row & { organization_id: number | null; contact_id: number | null })[]
+  >(request, '/api/deals')
   const deal = deals.find((d) => d.organization_id && d.contact_id)!
-  const screens = ['/', '/pipeline', '/deals', '/contacts', '/organizations', `/deals/${deal.id}`, `/contacts/${deal.contact_id}`, `/organizations/${deal.organization_id}`]
+  const screens = [
+    '/',
+    '/pipeline',
+    '/deals',
+    '/contacts',
+    '/organizations',
+    `/deals/${deal.id}`,
+    `/contacts/${deal.contact_id}`,
+    `/organizations/${deal.organization_id}`,
+  ]
   for (const path of screens) {
     await page.goto(path)
     await settled(page)

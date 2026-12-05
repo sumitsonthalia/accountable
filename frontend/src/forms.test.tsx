@@ -13,15 +13,17 @@ import { Toasts } from './ui'
 
 const meta: Meta = {
   today: '2026-12-05',
-  stages: (['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'] as const).map((key, i) => ({
-    key,
-    name: key[0].toUpperCase() + key.slice(1),
-    probability: [10, 25, 50, 75, 100, 0][i],
-    open: i < 4,
-    fill: '#000',
-    ink: '#000',
-    tint: '#fff',
-  })),
+  stages: (['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'] as const).map(
+    (key, i) => ({
+      key,
+      name: key[0].toUpperCase() + key.slice(1),
+      probability: [10, 25, 50, 75, 100, 0][i],
+      open: i < 4,
+      fill: '#000',
+      ink: '#000',
+      tint: '#fff',
+    }),
+  ),
   statuses: [
     { key: 'lead', name: 'Lead' },
     { key: 'qualified', name: 'Qualified' },
@@ -35,19 +37,75 @@ const meta: Meta = {
 }
 
 const organizations: OrganizationRow[] = [
-  { id: 1, name: 'Acme', website: null, industry: 'Retail', notes: null, contact_count: 1, open_deal_count: 0, open_value: 0 },
-  { id: 2, name: 'Beta Labs', website: null, industry: 'Health', notes: null, contact_count: 2, open_deal_count: 0, open_value: 0 },
+  {
+    id: 1,
+    name: 'Acme',
+    website: null,
+    industry: 'Retail',
+    notes: null,
+    contact_count: 1,
+    open_deal_count: 0,
+    open_value: 0,
+  },
+  {
+    id: 2,
+    name: 'Beta Labs',
+    website: null,
+    industry: 'Health',
+    notes: null,
+    contact_count: 2,
+    open_deal_count: 0,
+    open_value: 0,
+  },
 ]
 
 const contacts: Contact[] = [
-  { id: 10, name: 'Ana Lima', email: null, phone: null, job_title: null, organization_id: 1, organization_name: 'Acme', status: 'lead' },
-  { id: 11, name: 'Bo Chen', email: null, phone: null, job_title: null, organization_id: 2, organization_name: 'Beta Labs', status: 'lead' },
-  { id: 12, name: 'Cy Diaz', email: null, phone: null, job_title: null, organization_id: null, organization_name: null, status: 'customer' },
-  { id: 13, name: 'Di Evans', email: null, phone: null, job_title: null, organization_id: 2, organization_name: 'Beta Labs', status: 'qualified' },
+  {
+    id: 10,
+    name: 'Ana Lima',
+    email: null,
+    phone: null,
+    job_title: null,
+    organization_id: 1,
+    organization_name: 'Acme',
+    status: 'lead',
+  },
+  {
+    id: 11,
+    name: 'Bo Chen',
+    email: null,
+    phone: null,
+    job_title: null,
+    organization_id: 2,
+    organization_name: 'Beta Labs',
+    status: 'lead',
+  },
+  {
+    id: 12,
+    name: 'Cy Diaz',
+    email: null,
+    phone: null,
+    job_title: null,
+    organization_id: null,
+    organization_name: null,
+    status: 'customer',
+  },
+  {
+    id: 13,
+    name: 'Di Evans',
+    email: null,
+    phone: null,
+    job_title: null,
+    organization_id: 2,
+    organization_name: 'Beta Labs',
+    status: 'qualified',
+  },
 ]
 
 function renderForm(ui: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
   client.setQueryData(keys.meta, meta)
   client.setQueryData(keys.organizations, organizations)
   client.setQueryData(keys.contacts, contacts)
@@ -65,7 +123,9 @@ function renderForm(ui: ReactNode) {
 
 /** Answers every request with `status` and `body`, and records what was sent. */
 function answerWith(status: number, body: unknown) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(body), { status }))
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => new Response(JSON.stringify(body), { status }))
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -103,11 +163,19 @@ describe('deal form', () => {
 
   it('lists the chosen organization’s contacts first', async () => {
     const user = userEvent.setup()
-    renderForm(<DealFormPanel open defaults={{ stage: 'new', organization_id: 2 }} onClose={() => {}} />)
+    renderForm(
+      <DealFormPanel open defaults={{ stage: 'new', organization_id: 2 }} onClose={() => {}} />,
+    )
     await user.click(screen.getByLabelText('Main contact'))
     const list = screen.getByRole('listbox')
-    const options = within(list).getAllByRole('option').map((o) => o.textContent)
-    expect(options.slice(0, 3)).toEqual(['No main contact', 'Bo ChenBeta Labs', 'Di EvansBeta Labs'])
+    const options = within(list)
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(options.slice(0, 3)).toEqual([
+      'No main contact',
+      'Bo ChenBeta Labs',
+      'Di EvansBeta Labs',
+    ])
     expect(within(list).getByText('At Beta Labs')).toBeInTheDocument()
     expect(within(list).getByText('Everyone else')).toBeInTheDocument()
   })
@@ -145,7 +213,10 @@ describe('contact form', () => {
 
   it('shows the backend’s 422 message under its field', async () => {
     const user = userEvent.setup()
-    const fetch = answerWith(422, { detail: 'Some fields need fixing', errors: { email: 'That email is already used by Ana Lima' } })
+    const fetch = answerWith(422, {
+      detail: 'Some fields need fixing',
+      errors: { email: 'That email is already used by Ana Lima' },
+    })
     const onClose = vi.fn()
     renderForm(<ContactFormPanel open onClose={onClose} />)
     await user.type(screen.getByLabelText(/^Name/), 'Ana Lima')
@@ -158,7 +229,12 @@ describe('contact form', () => {
     expect(onClose).not.toHaveBeenCalled()
     const [url, init] = fetch.mock.calls[0]
     expect(url).toBe('/api/contacts')
-    expect(JSON.parse(String(init?.body))).toMatchObject({ name: 'Ana Lima', email: 'ana@acme.com', status: 'lead', organization_id: null })
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      name: 'Ana Lima',
+      email: 'ana@acme.com',
+      status: 'lead',
+      organization_id: null,
+    })
   })
 
   it('says so in a message when a save fails for another reason', async () => {
@@ -187,21 +263,29 @@ describe('contact form', () => {
 
 describe('activity form', () => {
   it('shows Done only with a follow-up date', async () => {
-    renderForm(<ActivityFormPanel open link={{ contact_id: 10, deal_id: null }} onClose={() => {}} />)
+    renderForm(
+      <ActivityFormPanel open link={{ contact_id: 10, deal_id: null }} onClose={() => {}} />,
+    )
     expect(screen.getByRole('dialog', { name: 'Log activity' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Done' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Follow-up date'), { target: { value: '2026-12-10' } })
     expect(await screen.findByRole('checkbox', { name: 'Done' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Follow-up date'), { target: { value: '' } })
-    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Done' })).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.queryByRole('checkbox', { name: 'Done' })).not.toBeInTheDocument(),
+    )
   })
 
   it('starts at today, with the time of day, and sends the link', async () => {
     const user = userEvent.setup()
     const fetch = answerWith(201, { id: 1 })
     const onClose = vi.fn()
-    renderForm(<ActivityFormPanel open link={{ contact_id: 10, deal_id: null }} onClose={onClose} />)
-    expect(String((screen.getByLabelText(/^When/) as HTMLInputElement).value)).toMatch(/^2026-12-05T\d\d:\d\d$/)
+    renderForm(
+      <ActivityFormPanel open link={{ contact_id: 10, deal_id: null }} onClose={onClose} />,
+    )
+    expect(String((screen.getByLabelText(/^When/) as HTMLInputElement).value)).toMatch(
+      /^2026-12-05T\d\d:\d\d$/,
+    )
     await user.type(screen.getByLabelText(/^Description/), 'Called about the renewal')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())

@@ -7,7 +7,9 @@ test('opens on the dashboard, with the sample data', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sales at a glance')
   await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toHaveClass(/tab-on/)
   await expect(page.locator('.hero .figure-value').first()).toHaveText(/^\$[1-9][\d,]+$/)
-  await expect(page.getByRole('region', { name: 'Recent activity' }).locator('.activity-row')).toHaveCount(10)
+  await expect(
+    page.getByRole('region', { name: 'Recent activity' }).locator('.activity-row'),
+  ).toHaveCount(10)
 })
 
 const SECTIONS = [
@@ -35,7 +37,10 @@ test('back, forward and refresh stay on the page', async ({ page }) => {
   await expect(page.locator('tbody tr').first()).toBeVisible()
   await page.getByRole('link', { name: 'Contacts', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contacts')
-  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /^Customer/ }).click()
+  await page
+    .getByRole('group', { name: 'Status' })
+    .getByRole('button', { name: /^Customer/ })
+    .click()
   await expect(page).toHaveURL('/contacts?status=customer')
 
   await page.goBack()
@@ -45,7 +50,10 @@ test('back, forward and refresh stay on the page', async ({ page }) => {
   await expect(page).toHaveURL('/contacts?status=customer')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contacts')
-  await expect(page.getByRole('button', { name: /^Customer/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Customer/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
 })
 
 test('an unknown address shows "Page not found"', async ({ page }) => {
@@ -65,7 +73,10 @@ test('quick-find opens a record, and "/" puts the cursor in it', async ({ page, 
   const box = page.getByRole('combobox', { name: 'Find an organization, contact or deal' })
   await expect(box).toBeFocused()
   await box.fill(organization.name)
-  await page.getByRole('option', { name: new RegExp(`^${organization.name}`) }).first().click()
+  await page
+    .getByRole('option', { name: new RegExp(`^${organization.name}`) })
+    .first()
+    .click()
   await expect(page).toHaveURL(`/organizations/${organization.id}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(organization.name)
 })
@@ -74,7 +85,11 @@ test.describe('a deleted record', () => {
   test.use({ allowedConsole: [/status of 404/] })
 
   test('shows "Page not found" at its old address', async ({ page, request }) => {
-    const deal = await apiCreate<{ id: number }>(request, 'deals', { name: unique('Short-lived '), stage: 'new', value: 1 })
+    const deal = await apiCreate<{ id: number }>(request, 'deals', {
+      name: unique('Short-lived '),
+      stage: 'new',
+      value: 1,
+    })
     expect((await request.delete(`/api/deals/${deal.id}`)).ok()).toBeTruthy()
     await page.goto(`/deals/${deal.id}`)
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()

@@ -159,7 +159,9 @@ let nextId = 1
 function deal(stage: StageKey, fields: Partial<Deal> = {}): Deal {
   const id = fields.id ?? nextId++
   const value = fields.value ?? 1000
-  const probability = fields.probability ?? { new: 10, qualified: 25, proposal: 50, negotiation: 75, won: 100, lost: 0 }[stage]
+  const probability =
+    fields.probability ??
+    { new: 10, qualified: 25, proposal: 50, negotiation: 75, won: 100, lost: 0 }[stage]
   const close_date = fields.close_date === undefined ? '2027-01-15' : fields.close_date
   return {
     id,
@@ -181,11 +183,18 @@ function deal(stage: StageKey, fields: Partial<Deal> = {}): Deal {
 }
 
 function makeBoard(deals: Partial<Record<StageKey, Deal[]>>): Board {
-  const columns: Column[] = STAGES.map((stage) => ({ stage, deals: deals[stage] ?? [], count: 0, value: 0, expected: 0 }))
+  const columns: Column[] = STAGES.map((stage) => ({
+    stage,
+    deals: deals[stage] ?? [],
+    count: 0,
+    value: 0,
+    expected: 0,
+  }))
   return { today: TODAY, closed_since: '2026-11-06', ...boardTotals(columns) }
 }
 
-const ids = (board: Board, stage: StageKey) => board.columns.find((c) => c.stage === stage)!.deals.map((d) => d.id)
+const ids = (board: Board, stage: StageKey) =>
+  board.columns.find((c) => c.stage === stage)!.deals.map((d) => d.id)
 const column = (board: Board, stage: StageKey) => board.columns.find((c) => c.stage === stage)!
 
 describe('boardTotals', () => {
@@ -211,48 +220,108 @@ describe('applyMove', () => {
   const board = makeBoard({ new: [a, b, c], qualified: [late, q] })
 
   it('moves a card to another column, between its neighbours, with that stage’s probability', () => {
-    const after = applyMove(board, { dealId: b.id, stage: 'qualified', beforeId: late.id, afterId: q.id }, TODAY)
+    const after = applyMove(
+      board,
+      { dealId: b.id, stage: 'qualified', beforeId: late.id, afterId: q.id },
+      TODAY,
+    )
     expect(ids(after, 'new')).toEqual([a.id, c.id])
     expect(ids(after, 'qualified')).toEqual([late.id, b.id, q.id])
     const moved = column(after, 'qualified').deals[1]
-    expect(moved).toMatchObject({ stage: 'qualified', probability: 25, expected_revenue: 5000, close_date: '2027-01-15' })
+    expect(moved).toMatchObject({
+      stage: 'qualified',
+      probability: 25,
+      expected_revenue: 5000,
+      close_date: '2027-01-15',
+    })
   })
 
   it('puts a card at the top, or at the bottom when it has no neighbours', () => {
-    const top = applyMove(board, { dealId: c.id, stage: 'qualified', beforeId: null, afterId: late.id }, TODAY)
+    const top = applyMove(
+      board,
+      { dealId: c.id, stage: 'qualified', beforeId: null, afterId: late.id },
+      TODAY,
+    )
     expect(ids(top, 'qualified')).toEqual([c.id, late.id, q.id])
-    const bottom = applyMove(board, { dealId: a.id, stage: 'qualified', beforeId: null, afterId: null }, TODAY)
+    const bottom = applyMove(
+      board,
+      { dealId: a.id, stage: 'qualified', beforeId: null, afterId: null },
+      TODAY,
+    )
     expect(ids(bottom, 'qualified')).toEqual([late.id, q.id, a.id])
   })
 
   it('moves a card within its own column, keeping its probability', () => {
-    const after = applyMove(board, { dealId: a.id, stage: 'new', beforeId: c.id, afterId: null }, TODAY)
+    const after = applyMove(
+      board,
+      { dealId: a.id, stage: 'new', beforeId: c.id, afterId: null },
+      TODAY,
+    )
     expect(ids(after, 'new')).toEqual([b.id, c.id, a.id])
     expect(column(after, 'new').deals[2]).toBe(a)
-    const up = applyMove(board, { dealId: c.id, stage: 'new', beforeId: a.id, afterId: b.id }, TODAY)
+    const up = applyMove(
+      board,
+      { dealId: c.id, stage: 'new', beforeId: a.id, afterId: b.id },
+      TODAY,
+    )
     expect(ids(up, 'new')).toEqual([a.id, c.id, b.id])
   })
 
   it('sets the close date to today on Won or Lost, so a late deal is no longer late', () => {
-    const won = applyMove(board, { dealId: late.id, stage: 'won', beforeId: null, afterId: null }, TODAY)
-    expect(column(won, 'won').deals[0]).toMatchObject({ stage: 'won', probability: 100, close_date: TODAY, is_late: false, expected_revenue: 4000 })
-    const lost = applyMove(board, { dealId: q.id, stage: 'lost', beforeId: null, afterId: null }, TODAY)
-    expect(column(lost, 'lost').deals[0]).toMatchObject({ probability: 0, close_date: TODAY, expected_revenue: 0 })
+    const won = applyMove(
+      board,
+      { dealId: late.id, stage: 'won', beforeId: null, afterId: null },
+      TODAY,
+    )
+    expect(column(won, 'won').deals[0]).toMatchObject({
+      stage: 'won',
+      probability: 100,
+      close_date: TODAY,
+      is_late: false,
+      expected_revenue: 4000,
+    })
+    const lost = applyMove(
+      board,
+      { dealId: q.id, stage: 'lost', beforeId: null, afterId: null },
+      TODAY,
+    )
+    expect(column(lost, 'lost').deals[0]).toMatchObject({
+      probability: 0,
+      close_date: TODAY,
+      expected_revenue: 0,
+    })
   })
 
   it('updates the column and board figures, leaving out Won and Lost', () => {
-    expect(board.totals).toEqual({ count: 5, value: 72000, expected: 1000 + 2000 + 3000 + 1000 + 2000, late: 1 })
-    const after = applyMove(board, { dealId: late.id, stage: 'won', beforeId: null, afterId: null }, TODAY)
+    expect(board.totals).toEqual({
+      count: 5,
+      value: 72000,
+      expected: 1000 + 2000 + 3000 + 1000 + 2000,
+      late: 1,
+    })
+    const after = applyMove(
+      board,
+      { dealId: late.id, stage: 'won', beforeId: null, afterId: null },
+      TODAY,
+    )
     expect(column(after, 'qualified')).toMatchObject({ count: 1, value: 8000, expected: 2000 })
     expect(column(after, 'won')).toMatchObject({ count: 1, value: 4000, expected: 4000 })
     expect(after.totals).toEqual({ count: 4, value: 68000, expected: 8000, late: 0 })
-    const forward = applyMove(board, { dealId: c.id, stage: 'negotiation', beforeId: null, afterId: null }, TODAY)
+    const forward = applyMove(
+      board,
+      { dealId: c.id, stage: 'negotiation', beforeId: null, afterId: null },
+      TODAY,
+    )
     expect(forward.totals).toMatchObject({ count: 5, value: 72000, expected: 9000 - 3000 + 22500 })
   })
 
   it('keeps the columns it does not touch, and leaves the snapshot as it was', () => {
     const snapshot = structuredClone(board)
-    const after = applyMove(board, { dealId: a.id, stage: 'qualified', beforeId: null, afterId: null }, TODAY)
+    const after = applyMove(
+      board,
+      { dealId: a.id, stage: 'qualified', beforeId: null, afterId: null },
+      TODAY,
+    )
     expect(column(after, 'proposal')).toBe(column(board, 'proposal'))
     expect(column(after, 'won')).toBe(column(board, 'won'))
     expect(column(after, 'new')).not.toBe(column(board, 'new'))
@@ -262,15 +331,25 @@ describe('applyMove', () => {
   })
 
   it('applies two moves in a row, as two quick drags do', () => {
-    const one = applyMove(board, { dealId: a.id, stage: 'proposal', beforeId: null, afterId: null }, TODAY)
-    const two = applyMove(one, { dealId: b.id, stage: 'proposal', beforeId: a.id, afterId: null }, TODAY)
+    const one = applyMove(
+      board,
+      { dealId: a.id, stage: 'proposal', beforeId: null, afterId: null },
+      TODAY,
+    )
+    const two = applyMove(
+      one,
+      { dealId: b.id, stage: 'proposal', beforeId: a.id, afterId: null },
+      TODAY,
+    )
     expect(ids(two, 'proposal')).toEqual([a.id, b.id])
     expect(ids(two, 'new')).toEqual([c.id])
     expect(two.totals.count).toBe(5)
   })
 
   it('leaves the board alone for a deal it does not have', () => {
-    expect(applyMove(board, { dealId: 9999, stage: 'won', beforeId: null, afterId: null }, TODAY)).toBe(board)
+    expect(
+      applyMove(board, { dealId: 9999, stage: 'won', beforeId: null, afterId: null }, TODAY),
+    ).toBe(board)
   })
 })
 
@@ -287,9 +366,15 @@ describe('neighbours and drops in place', () => {
   })
 
   it('knows a drop where the card already is', () => {
-    expect(isSamePlace(board, { dealId: b.id, stage: 'new', beforeId: a.id, afterId: c.id })).toBe(true)
-    expect(isSamePlace(board, { dealId: b.id, stage: 'new', beforeId: c.id, afterId: null })).toBe(false)
-    expect(isSamePlace(board, { dealId: b.id, stage: 'qualified', beforeId: null, afterId: null })).toBe(false)
+    expect(isSamePlace(board, { dealId: b.id, stage: 'new', beforeId: a.id, afterId: c.id })).toBe(
+      true,
+    )
+    expect(isSamePlace(board, { dealId: b.id, stage: 'new', beforeId: c.id, afterId: null })).toBe(
+      false,
+    )
+    expect(
+      isSamePlace(board, { dealId: b.id, stage: 'qualified', beforeId: null, afterId: null }),
+    ).toBe(false)
   })
 })
 
@@ -300,22 +385,32 @@ describe('shareBoard', () => {
     const c = deal('new')
     const old = makeBoard({ new: [a, b, c] })
     // The server's answer after a was moved to Qualified: b and c shift up a place.
-    const next = makeBoard({ new: [{ ...b }, { ...c }], qualified: [{ ...a, stage: 'qualified', probability: 25 }] })
+    const next = makeBoard({
+      new: [{ ...b }, { ...c }],
+      qualified: [{ ...a, stage: 'qualified', probability: 25 }],
+    })
     const shared = shareBoard(old, next)
     expect(column(shared, 'new').deals[0]).toBe(b)
     expect(column(shared, 'new').deals[1]).toBe(c)
     expect(column(shared, 'qualified').deals[0]).not.toBe(a)
     expect(column(shared, 'proposal')).toBe(column(old, 'proposal'))
-    expect(shareBoard(old, structuredClone(old)).columns.every((col, i) => col === old.columns[i])).toBe(true)
+    expect(
+      shareBoard(old, structuredClone(old)).columns.every((col, i) => col === old.columns[i]),
+    ).toBe(true)
     expect(shareBoard(undefined, next)).toBe(next)
   })
 })
 
 // ---------------------------------------------------------------- form schemas
 
-const errors = (result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }) =>
+const errors = (result: {
+  success: boolean
+  error?: { issues: { path: PropertyKey[]; message: string }[] }
+}) =>
   // The form shows the first message for each field.
-  Object.fromEntries((result.error?.issues ?? []).toReversed().map((i) => [String(i.path[0]), i.message]))
+  Object.fromEntries(
+    (result.error?.issues ?? []).toReversed().map((i) => [String(i.path[0]), i.message]),
+  )
 
 describe('parsing what people type', () => {
   it('reads whole dollars', () => {
@@ -343,68 +438,120 @@ describe('organization form', () => {
 
   it('needs a name, and nothing else', () => {
     expect(errors(organizationSchema.safeParse(blank))).toEqual({ name: 'Enter a name' })
-    expect(errors(organizationSchema.safeParse({ ...blank, name: '   ' }))).toEqual({ name: 'Enter a name' })
+    expect(errors(organizationSchema.safeParse({ ...blank, name: '   ' }))).toEqual({
+      name: 'Enter a name',
+    })
     expect(organizationSchema.safeParse({ ...blank, name: 'Acme' }).success).toBe(true)
   })
 
   it('refuses a bad website and text that is too long', () => {
-    expect(errors(organizationSchema.safeParse({ ...blank, name: 'Acme', website: 'acme' }))).toEqual({ website: 'Enter a web address like acme.com' })
-    expect(errors(organizationSchema.safeParse({ ...blank, name: 'x'.repeat(201) }))).toEqual({ name: 'Keep it to 200 characters or fewer' })
-    expect(errors(organizationSchema.safeParse({ ...blank, name: 'Acme', notes: 'x'.repeat(5001) }))).toEqual({ notes: 'Keep it to 5,000 characters or fewer' })
+    expect(
+      errors(organizationSchema.safeParse({ ...blank, name: 'Acme', website: 'acme' })),
+    ).toEqual({ website: 'Enter a web address like acme.com' })
+    expect(errors(organizationSchema.safeParse({ ...blank, name: 'x'.repeat(201) }))).toEqual({
+      name: 'Keep it to 200 characters or fewer',
+    })
+    expect(
+      errors(organizationSchema.safeParse({ ...blank, name: 'Acme', notes: 'x'.repeat(5001) })),
+    ).toEqual({ notes: 'Keep it to 5,000 characters or fewer' })
   })
 
   it('sends blanks as null and the website as a link', () => {
-    expect(organizationBody({ ...blank, name: ' Acme ', website: 'acme.com' })).toEqual({ name: 'Acme', website: 'https://acme.com', industry: null, notes: null })
+    expect(organizationBody({ ...blank, name: ' Acme ', website: 'acme.com' })).toEqual({
+      name: 'Acme',
+      website: 'https://acme.com',
+      industry: null,
+      notes: null,
+    })
   })
 })
 
 describe('contact form', () => {
-  const blank = { name: '', email: '', phone: '', job_title: '', organization_id: '', status: 'lead' as const }
+  const blank = {
+    name: '',
+    email: '',
+    phone: '',
+    job_title: '',
+    organization_id: '',
+    status: 'lead' as const,
+  }
 
   it('needs a name and a status', () => {
     expect(errors(contactSchema.safeParse(blank))).toEqual({ name: 'Enter a name' })
-    expect(errors(contactSchema.safeParse({ ...blank, name: 'Ana', status: '' }))).toEqual({ status: 'Choose a status' })
+    expect(errors(contactSchema.safeParse({ ...blank, name: 'Ana', status: '' }))).toEqual({
+      status: 'Choose a status',
+    })
   })
 
   it('refuses a bad email', () => {
     for (const email of ['ana', 'ana@', 'ana@acme', 'ana @acme.com']) {
-      expect(errors(contactSchema.safeParse({ ...blank, name: 'Ana', email }))).toEqual({ email: 'Enter an email like name@company.com' })
+      expect(errors(contactSchema.safeParse({ ...blank, name: 'Ana', email }))).toEqual({
+        email: 'Enter an email like name@company.com',
+      })
     }
-    expect(contactSchema.safeParse({ ...blank, name: 'Ana', email: 'ana.lima@acme.co.uk' }).success).toBe(true)
+    expect(
+      contactSchema.safeParse({ ...blank, name: 'Ana', email: 'ana.lima@acme.co.uk' }).success,
+    ).toBe(true)
   })
 
   it('sends the organization as a number, or null', () => {
-    expect(contactBody({ ...blank, name: 'Ana', organization_id: '7' })).toMatchObject({ organization_id: 7, email: null })
+    expect(contactBody({ ...blank, name: 'Ana', organization_id: '7' })).toMatchObject({
+      organization_id: 7,
+      email: null,
+    })
     expect(contactBody({ ...blank, name: 'Ana' }).organization_id).toBeNull()
   })
 })
 
 describe('deal form', () => {
-  const blank = { name: '', organization_id: '', contact_id: '', stage: 'new' as const, value: '', probability: '', close_date: '' }
+  const blank = {
+    name: '',
+    organization_id: '',
+    contact_id: '',
+    stage: 'new' as const,
+    value: '',
+    probability: '',
+    close_date: '',
+  }
 
   it('needs a name, a stage and a value', () => {
-    expect(errors(dealSchema.safeParse(blank))).toEqual({ name: 'Enter a name', value: 'Enter a value' })
-    expect(errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '10', stage: '' }))).toEqual({ stage: 'Choose a stage' })
+    expect(errors(dealSchema.safeParse(blank))).toEqual({
+      name: 'Enter a name',
+      value: 'Enter a value',
+    })
+    expect(
+      errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '10', stage: '' })),
+    ).toEqual({ stage: 'Choose a stage' })
   })
 
   it('refuses values that are not whole dollars, or too big', () => {
     for (const value of ['12.50', '-1', 'ten']) {
-      expect(errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value }))).toEqual({ value: 'Enter a whole number of dollars, 0 or more' })
+      expect(errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value }))).toEqual({
+        value: 'Enter a whole number of dollars, 0 or more',
+      })
     }
-    expect(errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '1000000000' }))).toEqual({ value: 'Enter a value under $1,000,000,000' })
+    expect(
+      errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '1000000000' })),
+    ).toEqual({ value: 'Enter a value under $1,000,000,000' })
   })
 
   it('takes a probability from 0 to 100, or none', () => {
     for (const probability of ['101', '-5', '2.5', 'high']) {
-      expect(errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '10', probability }))).toEqual({ probability: 'Enter a whole number from 0 to 100' })
+      expect(
+        errors(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '10', probability })),
+      ).toEqual({ probability: 'Enter a whole number from 0 to 100' })
     }
     for (const probability of ['', '0', '100']) {
-      expect(dealSchema.safeParse({ ...blank, name: 'Renewal', value: '10', probability }).success).toBe(true)
+      expect(
+        dealSchema.safeParse({ ...blank, name: 'Renewal', value: '10', probability }).success,
+      ).toBe(true)
     }
   })
 
   it('sends numbers, and null for blanks', () => {
-    expect(dealBody({ ...blank, name: 'Renewal', value: '$12,500', probability: '', contact_id: '3' })).toEqual({
+    expect(
+      dealBody({ ...blank, name: 'Renewal', value: '$12,500', probability: '', contact_id: '3' }),
+    ).toEqual({
       name: 'Renewal',
       organization_id: null,
       contact_id: 3,
@@ -417,23 +564,50 @@ describe('deal form', () => {
 })
 
 describe('activity form', () => {
-  const blank = { kind: 'note' as const, description: '', occurred_at: '2026-12-05T10:42', follow_up_date: '', done: false, deal_id: '' }
+  const blank = {
+    kind: 'note' as const,
+    description: '',
+    occurred_at: '2026-12-05T10:42',
+    follow_up_date: '',
+    done: false,
+    deal_id: '',
+  }
 
   it('needs a type, a description and a time', () => {
     expect(errors(activitySchema.safeParse(blank))).toEqual({ description: 'Enter a description' })
-    expect(errors(activitySchema.safeParse({ ...blank, description: 'Called', kind: '', occurred_at: '' }))).toEqual({
+    expect(
+      errors(
+        activitySchema.safeParse({ ...blank, description: 'Called', kind: '', occurred_at: '' }),
+      ),
+    ).toEqual({
       kind: 'Choose a type',
       occurred_at: 'Enter a date and time',
     })
-    expect(errors(activitySchema.safeParse({ ...blank, description: 'x'.repeat(5001) }))).toEqual({ description: 'Keep it to 5,000 characters or fewer' })
+    expect(errors(activitySchema.safeParse({ ...blank, description: 'x'.repeat(5001) }))).toEqual({
+      description: 'Keep it to 5,000 characters or fewer',
+    })
   })
 
   it('is done only with a follow-up date, and links to the deal chosen', () => {
     const link = { contact_id: 4, deal_id: null }
-    expect(activityBody({ ...blank, description: 'Called', done: true }, link)).toMatchObject({ done: false, follow_up_date: null, contact_id: 4, deal_id: null })
-    expect(activityBody({ ...blank, description: 'Called', done: true, follow_up_date: '2026-12-08', deal_id: '9' }, link)).toMatchObject({ done: true, deal_id: 9 })
-    expect(activityBody({ ...blank, description: 'Called' }, { contact_id: null, deal_id: 5 })).toMatchObject({ deal_id: 5 })
+    expect(activityBody({ ...blank, description: 'Called', done: true }, link)).toMatchObject({
+      done: false,
+      follow_up_date: null,
+      contact_id: 4,
+      deal_id: null,
+    })
+    expect(
+      activityBody(
+        { ...blank, description: 'Called', done: true, follow_up_date: '2026-12-08', deal_id: '9' },
+        link,
+      ),
+    ).toMatchObject({ done: true, deal_id: 9 })
+    expect(
+      activityBody({ ...blank, description: 'Called' }, { contact_id: null, deal_id: 5 }),
+    ).toMatchObject({ deal_id: 5 })
     // On a contact's page the Deal field decides: "No deal" unlinks the deal it had.
-    expect(activityBody({ ...blank, description: 'Called' }, { contact_id: 4, deal_id: 5 }, true)).toMatchObject({ contact_id: 4, deal_id: null })
+    expect(
+      activityBody({ ...blank, description: 'Called' }, { contact_id: 4, deal_id: 5 }, true),
+    ).toMatchObject({ contact_id: 4, deal_id: null })
   })
 })

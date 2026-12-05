@@ -18,7 +18,7 @@ def data():
     return seed.generate(today=TODAY)
 
 
-def near(actual: int, target: int, tolerance: float = 0.1) -> bool:
+def near(actual: int, target: float, tolerance: float = 0.1) -> bool:
     return abs(actual - target) <= target * tolerance
 
 
@@ -69,8 +69,12 @@ def test_values_range(data):
 
 def test_won_deals_in_each_of_the_last_12_months(data):
     months = {logic.month_key(m) for m in logic.last_12_months(TODAY)}
-    won_months = {d["close_date"].strftime("%Y-%m") for d in data.deals if d["stage"] == "won"}
-    lost_months = {d["close_date"].strftime("%Y-%m") for d in data.deals if d["stage"] == "lost"}
+    won_months = {
+        d["close_date"].strftime("%Y-%m") for d in data.deals if d["stage"] == "won"
+    }
+    lost_months = {
+        d["close_date"].strftime("%Y-%m") for d in data.deals if d["stage"] == "lost"
+    }
     assert months <= won_months
     assert months <= lost_months
     window_start = logic.last_12_months(TODAY)[0]
@@ -78,13 +82,19 @@ def test_won_deals_in_each_of_the_last_12_months(data):
     assert all(window_start <= d["close_date"] <= TODAY for d in closed)
 
 
-@pytest.mark.parametrize("today", [date(2026, 12, 1), date(2027, 1, 1), date(2027, 3, 31), date(2027, 2, 28)])
+@pytest.mark.parametrize(
+    "today", [date(2026, 12, 1), date(2027, 1, 1), date(2027, 3, 31), date(2027, 2, 28)]
+)
 def test_won_this_month_on_awkward_days(today):
     data = seed.generate(today=today)
     this_month = logic.month_start(today)
-    assert any(d["stage"] == "won" and d["close_date"] >= this_month for d in data.deals)
+    assert any(
+        d["stage"] == "won" and d["close_date"] >= this_month for d in data.deals
+    )
     months = {logic.month_key(m) for m in logic.last_12_months(today)}
-    assert months <= {d["close_date"].strftime("%Y-%m") for d in data.deals if d["stage"] == "won"}
+    assert months <= {
+        d["close_date"].strftime("%Y-%m") for d in data.deals if d["stage"] == "won"
+    }
 
 
 def test_late_and_upcoming_deals(data):
@@ -93,7 +103,9 @@ def test_late_and_upcoming_deals(data):
     assert near(len(late), 8, 0.25)
     on_time = [d for d in open_deals if d not in late]
     assert all(TODAY < d["close_date"] <= TODAY + timedelta(days=125) for d in on_time)
-    hand_set = [d for d in open_deals if d["probability"] != logic.USUAL_PROBABILITY[d["stage"]]]
+    hand_set = [
+        d for d in open_deals if d["probability"] != logic.USUAL_PROBABILITY[d["stage"]]
+    ]
     assert 2 <= len(hand_set) <= 8
 
 
@@ -109,9 +121,15 @@ def test_follow_ups(data):
     assert near(len(follow_ups), 60, 0.2)
     pending = [a for a in follow_ups if not a["done"]]
     overdue = [a for a in pending if a["follow_up_date"] < TODAY]
-    upcoming = [a for a in pending if TODAY <= a["follow_up_date"] <= TODAY + timedelta(days=7)]
+    upcoming = [
+        a for a in pending if TODAY <= a["follow_up_date"] <= TODAY + timedelta(days=7)
+    ]
     assert near(len(overdue), 8, 0.25) and near(len(upcoming), 12, 0.25)
-    assert all(a["occurred_at"].date() < a["follow_up_date"] or a["done"] for a in follow_ups if a["follow_up_date"] < TODAY)
+    assert all(
+        a["occurred_at"].date() < a["follow_up_date"] or a["done"]
+        for a in follow_ups
+        if a["follow_up_date"] < TODAY
+    )
 
 
 def test_activities_spread_over_the_last_12_months_and_none_in_the_future(data):
@@ -133,7 +151,9 @@ def test_stage_changes_match_each_deals_history(data):
         path = ["new"] + [h["to_stage"] for h in history]
         assert path[-1] == deal["stage"], deal
         for h in history:
-            assert h["description"] == logic.stage_change_text(h["from_stage"], h["to_stage"])
+            assert h["description"] == logic.stage_change_text(
+                h["from_stage"], h["to_stage"]
+            )
             assert h["contact_id"] is None
         reached = [s for s in path if s != "lost"]
         assert deal["furthest_stage"] == max(reached, key=db.FUNNEL_STAGES.index)
@@ -178,7 +198,9 @@ def test_seed_loads_the_database(engine):
             (deals, data.deals),
             (activities, data.activities),
         ):
-            assert conn.execute(select(func.count()).select_from(table)).scalar() == len(rows)
+            assert conn.execute(
+                select(func.count()).select_from(table)
+            ).scalar() == len(rows)
 
 
 def test_reseeding_while_another_connection_is_open(engine):

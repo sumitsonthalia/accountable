@@ -8,11 +8,11 @@ from pathlib import Path
 _SESSION_DIR = Path(tempfile.mkdtemp(prefix="accountable-tests-"))
 os.environ["ACCOUNTABLE_DB_PATH"] = str(_SESSION_DIR / "default.db")
 
-import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+import pytest
+from fastapi.testclient import TestClient
 
-from backend import db  # noqa: E402
-from backend.app import create_app  # noqa: E402
+from backend import db
+from backend.app import create_app
 
 TODAY = "2026-12-05"
 

@@ -25,10 +25,13 @@ interface Board {
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
 
 const card = (page: Page, id: number) => page.locator(`[data-deal-id="${id}"]`)
-const cardIn = (page: Page, stage: Stage, id: number) => page.locator(`[data-column="${stage}"] [data-deal-id="${id}"]`)
-const cardsIn = (page: Page, stage: Stage) => page.locator(`[data-column="${stage}"] [data-deal-id]`)
+const cardIn = (page: Page, stage: Stage, id: number) =>
+  page.locator(`[data-column="${stage}"] [data-deal-id="${id}"]`)
+const cardsIn = (page: Page, stage: Stage) =>
+  page.locator(`[data-column="${stage}"] [data-deal-id]`)
 const column = (page: Page, stage: Stage) => page.locator(`[data-column="${stage}"]`)
-const summary = (page: Page, label: string) => page.locator('.summary-figure', { hasText: label }).locator('b')
+const summary = (page: Page, label: string) =>
+  page.locator('.summary-figure', { hasText: label }).locator('b')
 
 async function today(request: APIRequestContext) {
   return (await apiGet<{ today: string }>(request, '/api/meta')).today
@@ -52,7 +55,9 @@ async function apiOrder(request: APIRequestContext, stage: Stage) {
 
 /** A column's deal ids, top to bottom, as the screen shows them. */
 async function screenOrder(page: Page, stage: Stage) {
-  return cardsIn(page, stage).evaluateAll((els) => els.map((el) => Number((el as HTMLElement).dataset.dealId)))
+  return cardsIn(page, stage).evaluateAll((els) =>
+    els.map((el) => Number((el as HTMLElement).dataset.dealId)),
+  )
 }
 
 async function openBoard(page: Page) {
@@ -60,10 +65,18 @@ async function openBoard(page: Page) {
   await expect(cardsIn(page, 'new').first()).toBeVisible()
 }
 
-test('dragging to another column changes the stage and probability, and the deals table shows both', async ({ page, request }) => {
+test('dragging to another column changes the stage and probability, and the deals table shows both', async ({
+  page,
+  request,
+}) => {
   const deal = await newDeal(request, { stage: 'new' })
   await openBoard(page)
-  const response = await dragCard(page, card(page, deal.id), cardsIn(page, 'qualified').first(), 'above')
+  const response = await dragCard(
+    page,
+    card(page, deal.id),
+    cardsIn(page, 'qualified').first(),
+    'above',
+  )
   expect(response?.status()).toBe(200)
 
   await expect(cardIn(page, 'qualified', deal.id)).toContainText('25%')
@@ -80,7 +93,10 @@ test('dragging to another column changes the stage and probability, and the deal
   await expect(row).toContainText('25%')
 })
 
-test('"+ Add deal" starts the deal at that stage, at the bottom of the column', async ({ page, request }) => {
+test('"+ Add deal" starts the deal at that stage, at the bottom of the column', async ({
+  page,
+  request,
+}) => {
   const name = unique('Added ')
   await openBoard(page)
   await column(page, 'proposal').getByRole('button', { name: 'Add deal to Proposal' }).click()
@@ -111,10 +127,17 @@ test('dragging to Won sets the close date to today and says so', async ({ page, 
   await expect(toast).toBeVisible()
   await expect(toast).toContainText('Close date set to today')
   await expect(cardIn(page, 'won', deal.id)).toBeVisible()
-  expect(await apiGet<Deal>(request, `/api/deals/${deal.id}`)).toMatchObject({ stage: 'won', probability: 100, close_date: day })
+  expect(await apiGet<Deal>(request, `/api/deals/${deal.id}`)).toMatchObject({
+    stage: 'won',
+    probability: 100,
+    close_date: day,
+  })
 })
 
-test('drops at the top, middle and bottom of a column stay after a refresh', async ({ page, request }) => {
+test('drops at the top, middle and bottom of a column stay after a refresh', async ({
+  page,
+  request,
+}) => {
   const [a, b, c] = [
     await newDeal(request, { stage: 'proposal', name: unique('A ') }),
     await newDeal(request, { stage: 'proposal', name: unique('B ') }),
@@ -122,7 +145,9 @@ test('drops at the top, middle and bottom of a column stay after a refresh', asy
   ]
   const x = await newDeal(request, { stage: 'new', name: unique('X ') })
   await openBoard(page)
-  const others = (await apiOrder(request, 'proposal')).filter((id) => ![a.id, b.id, c.id].includes(id))
+  const others = (await apiOrder(request, 'proposal')).filter(
+    (id) => ![a.id, b.id, c.id].includes(id),
+  )
 
   // From another column to the top.
   await dragCard(page, card(page, x.id), cardsIn(page, 'proposal').first(), 'above')
@@ -163,14 +188,26 @@ test('column and board figures change as soon as the card lands', async ({ page,
     await held
     await route.continue()
   })
-  await dragCard(page, card(page, deal.id), cardsIn(page, 'qualified').first(), 'above', { wait: false })
+  await dragCard(page, card(page, deal.id), cardsIn(page, 'qualified').first(), 'above', {
+    wait: false,
+  })
 
-  await expect(column(page, 'new').locator('.column-count')).toHaveText(String(col('new').count - 1))
-  await expect(column(page, 'qualified').locator('.column-count')).toHaveText(String(col('qualified').count + 1))
-  await expect(column(page, 'new').locator('.column-figures b')).toContainText(money(col('new').value - 80000))
-  await expect(column(page, 'qualified').locator('.column-figures b')).toContainText(money(col('qualified').value + 80000))
+  await expect(column(page, 'new').locator('.column-count')).toHaveText(
+    String(col('new').count - 1),
+  )
+  await expect(column(page, 'qualified').locator('.column-count')).toHaveText(
+    String(col('qualified').count + 1),
+  )
+  await expect(column(page, 'new').locator('.column-figures b')).toContainText(
+    money(col('new').value - 80000),
+  )
+  await expect(column(page, 'qualified').locator('.column-figures b')).toContainText(
+    money(col('qualified').value + 80000),
+  )
   // 10% of $80,000 out of New, 25% into Qualified: $12,000 more expected.
-  const shown = Number((await summary(page, 'Expected revenue').textContent())!.replace(/[$,]/g, ''))
+  const shown = Number(
+    (await summary(page, 'Expected revenue').textContent())!.replace(/[$,]/g, ''),
+  )
   expect(Math.abs(shown - (before.totals.expected + 12000))).toBeLessThanOrEqual(1)
   await expect(summary(page, 'Open deals')).toHaveText(before.totals.count.toLocaleString('en-US'))
   await expect(summary(page, 'Open value')).toHaveText(money(before.totals.value))
@@ -179,7 +216,9 @@ test('column and board figures change as soon as the card lands', async ({ page,
   release()
   expect((await saved).status()).toBe(200)
   await page.unroute('**/api/deals/*/move')
-  await expect(column(page, 'qualified').locator('.column-count')).toHaveText(String(col('qualified').count + 1))
+  await expect(column(page, 'qualified').locator('.column-count')).toHaveText(
+    String(col('qualified').count + 1),
+  )
 })
 
 test.describe('when a save fails', () => {
@@ -190,16 +229,28 @@ test.describe('when a save fails', () => {
     await openBoard(page)
     const order = await screenOrder(page, 'new')
     await page.route('**/api/deals/*/move', (route) =>
-      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Something went wrong. Nothing was saved.' }) }),
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Something went wrong. Nothing was saved.' }),
+      }),
     )
-    const response = await dragCard(page, card(page, deal.id), cardsIn(page, 'proposal').first(), 'above')
+    const response = await dragCard(
+      page,
+      card(page, deal.id),
+      cardsIn(page, 'proposal').first(),
+      'above',
+    )
     expect(response?.status()).toBe(500)
 
     await expect(page.locator('.toast').filter({ hasText: "The move wasn't saved" })).toBeVisible()
     await expect(cardIn(page, 'new', deal.id)).toBeVisible()
     await expect(cardIn(page, 'proposal', deal.id)).toHaveCount(0)
     expect(await screenOrder(page, 'new')).toEqual(order)
-    expect(await apiGet<Deal>(request, `/api/deals/${deal.id}`)).toMatchObject({ stage: 'new', probability: 10 })
+    expect(await apiGet<Deal>(request, `/api/deals/${deal.id}`)).toMatchObject({
+      stage: 'new',
+      probability: 10,
+    })
   })
 })
 
@@ -217,8 +268,12 @@ test('two quick drags both land', async ({ page, request }) => {
     if (/\/api\/deals\/\d+\/move$/.test(r.url())) saves.push(r.status())
   })
 
-  await dragCard(page, card(page, one.id), cardsIn(page, 'qualified').first(), 'above', { wait: false })
-  await dragCard(page, card(page, two.id), cardsIn(page, 'negotiation').first(), 'above', { wait: false })
+  await dragCard(page, card(page, one.id), cardsIn(page, 'qualified').first(), 'above', {
+    wait: false,
+  })
+  await dragCard(page, card(page, two.id), cardsIn(page, 'negotiation').first(), 'above', {
+    wait: false,
+  })
   await expect(cardIn(page, 'qualified', one.id)).toBeVisible()
   await expect(cardIn(page, 'negotiation', two.id)).toBeVisible()
 
@@ -244,7 +299,10 @@ test('late cards stand out', async ({ page, request }) => {
   await expect(summary(page, 'Late')).toHaveText(`${board.totals.late} deals`)
 })
 
-test('Won and Lost show only the last 30 days, and link to the deals table', async ({ page, request }) => {
+test('Won and Lost show only the last 30 days, and link to the deals table', async ({
+  page,
+  request,
+}) => {
   const day = await today(request)
   const recent = await newDeal(request, { stage: 'won', close_date: addDays(day, -29) })
   const old = await newDeal(request, { stage: 'won', close_date: addDays(day, -30) })
@@ -258,10 +316,14 @@ test('Won and Lost show only the last 30 days, and link to the deals table', asy
   await expect(card(page, lostOld.id)).toHaveCount(0)
   await expect(column(page, 'won')).toContainText('last 30 days')
 
-  await expect(column(page, 'lost').getByRole('link', { name: 'See all in Deals' })).toHaveAttribute('href', '/deals?stage=lost')
+  await expect(
+    column(page, 'lost').getByRole('link', { name: 'See all in Deals' }),
+  ).toHaveAttribute('href', '/deals?stage=lost')
   await column(page, 'won').getByRole('link', { name: 'See all in Deals' }).click()
   await expect(page).toHaveURL(/\/deals\?stage=won$/)
-  await expect(page.getByRole('group', { name: 'Stage' }).getByRole('button', { name: /^Won/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    page.getByRole('group', { name: 'Stage' }).getByRole('button', { name: /^Won/ }),
+  ).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('searchbox', { name: 'Search deals' }).fill(old.name)
   await expect(page.locator('tbody tr').filter({ hasText: old.name })).toContainText('Won')
   const stages = await page.locator('tbody tr td:nth-child(2)').allTextContents()

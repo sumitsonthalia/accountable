@@ -11,19 +11,25 @@ from backend.db import activities, deals
 
 
 def make_deal(conn, name="Deal", stage="new", value=1000, **extra) -> dict:
-    return logic.create_deal(conn, {"name": name, "stage": stage, "value": value, **extra})
+    return logic.create_deal(
+        conn, {"name": name, "stage": stage, "value": value, **extra}
+    )
 
 
 def column(conn, stage) -> list[str]:
     rows = conn.execute(
-        select(deals.c.name).where(deals.c.stage == stage).order_by(deals.c.position, deals.c.id)
+        select(deals.c.name)
+        .where(deals.c.stage == stage)
+        .order_by(deals.c.position, deals.c.id)
     )
     return list(rows.scalars())
 
 
 def entries(conn, deal_id) -> list[str]:
     rows = conn.execute(
-        select(activities.c.description).where(activities.c.deal_id == deal_id).order_by(activities.c.id)
+        select(activities.c.description)
+        .where(activities.c.deal_id == deal_id)
+        .order_by(activities.c.id)
     )
     return list(rows.scalars())
 
@@ -33,12 +39,22 @@ def entries(conn, deal_id) -> list[str]:
 
 def test_usual_probabilities():
     assert logic.USUAL_PROBABILITY == {
-        "new": 10, "qualified": 25, "proposal": 50, "negotiation": 75, "won": 100, "lost": 0,
+        "new": 10,
+        "qualified": 25,
+        "proposal": 50,
+        "negotiation": 75,
+        "won": 100,
+        "lost": 0,
     }
 
 
 def test_open_means_not_won_or_lost():
-    assert [s for s in db.STAGES if logic.is_open(s)] == ["new", "qualified", "proposal", "negotiation"]
+    assert [s for s in db.STAGES if logic.is_open(s)] == [
+        "new",
+        "qualified",
+        "proposal",
+        "negotiation",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -63,7 +79,10 @@ def test_expected_revenue():
 
 
 def test_stage_change_text():
-    assert logic.stage_change_text("proposal", "negotiation") == "Moved from Proposal to Negotiation"
+    assert (
+        logic.stage_change_text("proposal", "negotiation")
+        == "Moved from Proposal to Negotiation"
+    )
 
 
 # ---------------------------------------------------------------- positions
@@ -81,7 +100,9 @@ def test_drop_at_top_middle_and_bottom(conn):
 
     logic.move_deal(conn, moving["id"], "new", None, a["id"])  # top
     assert column(conn, "new") == ["M", "A", "B", "C"]
-    logic.move_deal(conn, moving["id"], "new", b["id"], c["id"])  # middle, within its own column
+    logic.move_deal(
+        conn, moving["id"], "new", b["id"], c["id"]
+    )  # middle, within its own column
     assert column(conn, "new") == ["A", "B", "M", "C"]
     logic.move_deal(conn, moving["id"], "new", c["id"], None)  # bottom
     assert column(conn, "new") == ["A", "B", "C", "M"]
@@ -118,16 +139,26 @@ def test_renumbering_keeps_the_order(conn):
     moving = make_deal(conn, "M", stage="won")
     logic.move_deal(conn, moving["id"], "new", a["id"], b["id"])
     assert column(conn, "new") == ["A", "M", "B", "C"]
-    positions = list(conn.execute(select(deals.c.position).where(deals.c.stage == "new").order_by(deals.c.position)).scalars())
+    positions = list(
+        conn.execute(
+            select(deals.c.position)
+            .where(deals.c.stage == "new")
+            .order_by(deals.c.position)
+        ).scalars()
+    )
     assert positions == [1.0, 1.5, 2.0, 3.0]
 
 
 def test_many_drops_between_the_same_two_cards(conn):
     a, b = make_deal(conn, "A"), make_deal(conn, "B")
     names = []
-    for i in range(60):  # halving 60 times passes 1e-6, so the column is renumbered on the way
+    for i in range(
+        60
+    ):  # halving 60 times passes 1e-6, so the column is renumbered on the way
         m = make_deal(conn, f"M{i}", stage="qualified")
-        logic.move_deal(conn, m["id"], "new", a["id"], (names and names[-1][1]) or b["id"])
+        logic.move_deal(
+            conn, m["id"], "new", a["id"], names[-1][1] if names else b["id"]
+        )
         names.append((f"M{i}", m["id"]))
     # Each new card went just below A, above the one before it.
     expected = ["A"] + [n for n, _ in reversed(names)] + ["B"]
@@ -143,8 +174,15 @@ def test_stage_change_sets_stage_probability_and_one_entry(conn):
     moved = logic.get_deal(conn, deal["id"])
     assert (moved["stage"], moved["probability"]) == ("negotiation", 75)
     assert entries(conn, deal["id"]) == ["Moved from Proposal to Negotiation"]
-    entry = conn.execute(select(activities).where(activities.c.deal_id == deal["id"])).one()
-    assert (entry.kind, entry.from_stage, entry.to_stage, entry.contact_id) == ("stage_change", "proposal", "negotiation", None)
+    entry = conn.execute(
+        select(activities).where(activities.c.deal_id == deal["id"])
+    ).one()
+    assert (entry.kind, entry.from_stage, entry.to_stage, entry.contact_id) == (
+        "stage_change",
+        "proposal",
+        "negotiation",
+        None,
+    )
     assert entry.occurred_at.date() == date(2026, 12, 5)
 
 
@@ -154,9 +192,20 @@ def test_an_activity_logged_after_a_stage_change_in_the_same_minute_comes_first(
     logic.move_deal(conn, deal["id"], "qualified", None, None)
     logged_at = db.now()
     assert logged_at.second == 0
-    logic.create_activity(conn, {"kind": "call", "description": "Called", "occurred_at": logged_at, "deal_id": deal["id"]})
+    logic.create_activity(
+        conn,
+        {
+            "kind": "call",
+            "description": "Called",
+            "occurred_at": logged_at,
+            "deal_id": deal["id"],
+        },
+    )
     items = logic.timeline(conn, "deal", deal["id"])["items"]
-    assert [i["description"] for i in items] == ["Called", "Moved from New to Qualified"]
+    assert [i["description"] for i in items] == [
+        "Called",
+        "Moved from New to Qualified",
+    ]
 
 
 @pytest.mark.parametrize("stage", ["won", "lost"])
@@ -181,7 +230,7 @@ def test_reopening_keeps_the_close_date_and_the_deal_is_late(conn, monkeypatch):
 
 def test_furthest_stage_only_moves_up_and_never_for_lost(conn):
     deal = make_deal(conn, "D")
-    furthest = lambda: logic.get_deal(conn, deal["id"])["furthest_stage"]  # noqa: E731
+    furthest = lambda: logic.get_deal(conn, deal["id"])["furthest_stage"]
     logic.move_deal(conn, deal["id"], "proposal", None, None)
     assert furthest() == "proposal"
     logic.move_deal(conn, deal["id"], "qualified", None, None)
@@ -208,10 +257,14 @@ def test_edit_keeps_the_probability_the_user_sent(conn):
     assert logic.get_deal(conn, deal["id"])["probability"] == 40
     assert entries(conn, deal["id"]) == ["Moved from New to Qualified"]
     # No probability sent with a new stage: the usual one.
-    logic.update_deal(conn, deal["id"], {**body, "stage": "proposal", "probability": None})
+    logic.update_deal(
+        conn, deal["id"], {**body, "stage": "proposal", "probability": None}
+    )
     assert logic.get_deal(conn, deal["id"])["probability"] == 50
     # A probability set by hand with no change of stage is kept.
-    logic.update_deal(conn, deal["id"], {**body, "stage": "proposal", "probability": 65})
+    logic.update_deal(
+        conn, deal["id"], {**body, "stage": "proposal", "probability": 65}
+    )
     assert logic.get_deal(conn, deal["id"])["probability"] == 65
 
 
@@ -223,13 +276,19 @@ def test_edit_to_won_sets_today_unless_the_close_date_changed_too(conn):
     assert logic.get_deal(conn, first["id"])["close_date"] == date(2026, 12, 5)
 
     second = make_deal(conn, "S", stage="negotiation", close_date=date(2027, 1, 15))
-    logic.update_deal(conn, second["id"], {**base, "name": "S", "close_date": date(2026, 11, 30)})
+    logic.update_deal(
+        conn, second["id"], {**base, "name": "S", "close_date": date(2026, 11, 30)}
+    )
     assert logic.get_deal(conn, second["id"])["close_date"] == date(2026, 11, 30)
 
 
 def test_a_new_deal_at_won_closes_today(conn):
     deal = make_deal(conn, "W", stage="won")
-    assert (deal["close_date"], deal["probability"], deal["furthest_stage"]) == (date(2026, 12, 5), 100, "won")
+    assert (deal["close_date"], deal["probability"], deal["furthest_stage"]) == (
+        date(2026, 12, 5),
+        100,
+        "won",
+    )
     lost = make_deal(conn, "L", stage="lost")
     assert (lost["close_date"], lost["furthest_stage"]) == (date(2026, 12, 5), "new")
 
@@ -278,13 +337,26 @@ def test_foreign_keys_are_on(conn):
 
 
 def _base_deal(**changes):
-    values = {"name": "X", "stage": "new", "value": 1, "probability": 10, "position": 1.0, "furthest_stage": "new"}
+    values = {
+        "name": "X",
+        "stage": "new",
+        "value": 1,
+        "probability": 10,
+        "position": 1.0,
+        "furthest_stage": "new",
+    }
     return {**values, **changes}
 
 
 @pytest.mark.parametrize(
     "changes",
-    [{"stage": "closed"}, {"value": -1}, {"probability": 101}, {"probability": -1}, {"name": "  "}],
+    [
+        {"stage": "closed"},
+        {"value": -1},
+        {"probability": 101},
+        {"probability": -1},
+        {"name": "  "},
+    ],
 )
 def test_constraints_reject_bad_deals(engine, changes):
     with pytest.raises(IntegrityError), engine.begin() as conn:
@@ -294,7 +366,9 @@ def test_constraints_reject_bad_deals(engine, changes):
 def test_constraints_reject_an_activity_with_neither_contact_nor_deal(engine):
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(
-            insert(activities).values(kind="note", description="Hello", occurred_at=db.now())
+            insert(activities).values(
+                kind="note", description="Hello", occurred_at=db.now()
+            )
         )
 
 
@@ -306,4 +380,6 @@ def test_constraints_reject_a_link_to_a_missing_record(engine):
 def test_follow_up_window_is_a_week(conn):
     """Day 7 is in the follow-ups list and day 8 isn't (checked fully in test_api)."""
     assert logic.FOLLOW_UP_DAYS == 7
-    assert date(2026, 12, 5) + timedelta(days=logic.FOLLOW_UP_DAYS) == date(2026, 12, 12)
+    assert date(2026, 12, 5) + timedelta(days=logic.FOLLOW_UP_DAYS) == date(
+        2026, 12, 12
+    )

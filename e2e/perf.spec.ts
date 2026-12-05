@@ -14,7 +14,8 @@ async function loadTime(page: Page, path: string, selector: string): Promise<num
   return page.evaluate(
     (sel) =>
       new Promise<number>((resolve) => {
-        const check = () => (document.querySelector(sel) ? resolve(performance.now()) : requestAnimationFrame(check))
+        const check = () =>
+          document.querySelector(sel) ? resolve(performance.now()) : requestAnimationFrame(check)
         check()
       }),
     selector,
@@ -26,7 +27,8 @@ async function observeEvents(page: Page) {
     const w = window as unknown as { __events: { name: string; duration: number; start: number }[] }
     w.__events = []
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) w.__events.push({ name: e.name, duration: e.duration, start: e.startTime })
+      for (const e of list.getEntries())
+        w.__events.push({ name: e.name, duration: e.duration, start: e.startTime })
     }).observe({ type: 'event', durationThreshold: 16, buffered: false } as PerformanceObserverInit)
   })
 }
@@ -36,8 +38,12 @@ async function longest(page: Page, names: string[], since: number): Promise<numb
   await page.waitForTimeout(400) // entries arrive after the paint
   return page.evaluate(
     ({ names, since }) => {
-      const w = window as unknown as { __events: { name: string; duration: number; start: number }[] }
-      const durations = w.__events.filter((e) => names.includes(e.name) && e.start >= since).map((e) => e.duration)
+      const w = window as unknown as {
+        __events: { name: string; duration: number; start: number }[]
+      }
+      const durations = w.__events
+        .filter((e) => names.includes(e.name) && e.start >= since)
+        .map((e) => e.duration)
       return Math.max(16, ...durations)
     },
     { names, since },
@@ -74,12 +80,20 @@ test('a search keystroke and a sort update the deals table within 100 ms', async
   await search.click()
   let since = await now(page)
   await page.keyboard.press('a')
-  const keystroke = await longest(page, ['keydown', 'keypress', 'input', 'keyup', 'beforeinput'], since)
+  const keystroke = await longest(
+    page,
+    ['keydown', 'keypress', 'input', 'keyup', 'beforeinput'],
+    since,
+  )
   await page.keyboard.press('Backspace')
 
   since = await now(page)
   await page.getByRole('button', { name: 'Value' }).click()
-  const sort = await longest(page, ['pointerdown', 'pointerup', 'click', 'mousedown', 'mouseup'], since)
+  const sort = await longest(
+    page,
+    ['pointerdown', 'pointerup', 'click', 'mousedown', 'mouseup'],
+    since,
+  )
   await expect(page.locator('th[aria-sort="ascending"]')).toHaveText(/Value/)
 
   console.log('keystroke (ms)', keystroke, 'sort (ms)', sort)

@@ -43,7 +43,15 @@ const columns: ColumnDef<Company, unknown>[] = [
   { id: 'value', header: 'Value', accessorFn: (c) => c.value, meta: { numeric: true } },
 ]
 
-function CompanyTable({ data = companies, toolbar, resetKey }: { data?: Company[]; toolbar?: ReactNode; resetKey?: string }) {
+function CompanyTable({
+  data = companies,
+  toolbar,
+  resetKey,
+}: {
+  data?: Company[]
+  toolbar?: ReactNode
+  resetKey?: string
+}) {
   return (
     <DataTable
       data={data}
@@ -137,7 +145,9 @@ describe('DataTable', () => {
     expect(heading('Value')).toHaveAttribute('aria-sort', 'ascending')
     expect(heading('Name')).not.toHaveAttribute('aria-sort')
     expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument()
-    const firstValue = () => within(within(screen.getByRole('table')).getAllByRole('row')[1]).getAllByRole('cell')[2].textContent
+    const firstValue = () =>
+      within(within(screen.getByRole('table')).getAllByRole('row')[1]).getAllByRole('cell')[2]
+        .textContent
     expect(firstValue()).toBe('0')
 
     await user.click(screen.getByRole('button', { name: 'Value' }))
@@ -164,7 +174,11 @@ function FilteredCompanies() {
   ]
   return (
     <>
-      <CompanyTable data={shown} resetKey={city} toolbar={<FilterChips label="City" chips={chips} value={city} onChange={setCity} />} />
+      <CompanyTable
+        data={shown}
+        resetKey={city}
+        toolbar={<FilterChips label="City" chips={chips} value={city} onChange={setCity} />}
+      />
       <output aria-label="Address">{location.pathname + location.search}</output>
     </>
   )
@@ -180,7 +194,8 @@ function renderFiltered(url: string) {
 }
 
 describe('FilterChips', () => {
-  const chip = (name: RegExp) => within(screen.getByRole('group', { name: 'City' })).getByRole('button', { name })
+  const chip = (name: RegExp) =>
+    within(screen.getByRole('group', { name: 'City' })).getByRole('button', { name })
 
   it('shows each choice with its count, and starts from the address', () => {
     renderFiltered('/companies?city=york')
@@ -196,7 +211,9 @@ describe('FilterChips', () => {
     const user = userEvent.setup()
     renderFiltered('/companies')
     await user.click(chip(/^Leeds/))
-    expect(screen.getByRole('status', { name: 'Address' })).toHaveTextContent('/companies?city=leeds')
+    expect(screen.getByRole('status', { name: 'Address' })).toHaveTextContent(
+      '/companies?city=leeds',
+    )
     await user.type(search(), 'company 00')
     expect(names()).toEqual(['Company 002', 'Company 004', 'Company 006', 'Company 008'])
     await user.click(chip(/^All/))
@@ -216,7 +233,13 @@ describe('FilterChips', () => {
 function PanelWithField({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('')
   return (
-    <SidePanel open title="New organization" dirty={name !== ''} onClose={onClose} footer={<button type="submit">Save</button>}>
+    <SidePanel
+      open
+      title="New organization"
+      dirty={name !== ''}
+      onClose={onClose}
+      footer={<button type="submit">Save</button>}
+    >
       <label>
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -291,14 +314,32 @@ describe('ConfirmDelete', () => {
   })
 
   it('words each kind of record’s impact', () => {
-    expect(impactSentences('organizations', { name: 'A', contacts: 1, deals: 0 })).toEqual(['1 contact will stay, with no organization.'])
-    expect(impactSentences('organizations', { name: 'A', contacts: 0, deals: 0 })).toEqual(['No contacts or deals are linked to it.'])
-    expect(impactSentences('contacts', { name: 'B', deals: 3, activities_deleted: 8, activities_kept: 4 })).toEqual([
+    expect(impactSentences('organizations', { name: 'A', contacts: 1, deals: 0 })).toEqual([
+      '1 contact will stay, with no organization.',
+    ])
+    expect(impactSentences('organizations', { name: 'A', contacts: 0, deals: 0 })).toEqual([
+      'No contacts or deals are linked to it.',
+    ])
+    expect(
+      impactSentences('contacts', {
+        name: 'B',
+        deals: 3,
+        activities_deleted: 8,
+        activities_kept: 4,
+      }),
+    ).toEqual([
       '3 deals will stay, with no main contact.',
       '8 activities linked only to this contact will be deleted.',
       '4 activities also linked to a deal will stay on the deal.',
     ])
-    expect(impactSentences('deals', { name: 'C', stage_changes: 2, activities_deleted: 1, activities_kept: 0 })).toEqual([
+    expect(
+      impactSentences('deals', {
+        name: 'C',
+        stage_changes: 2,
+        activities_deleted: 1,
+        activities_kept: 0,
+      }),
+    ).toEqual([
       '2 stage changes will be deleted.',
       '1 activity linked only to this deal will be deleted.',
       'The main contact is not changed.',
@@ -311,7 +352,9 @@ describe('ConfirmDelete', () => {
 
 const TODAY = '2026-12-05'
 
-function activity(fields: Partial<Activity> & Pick<Activity, 'id' | 'kind' | 'description' | 'occurred_at'>): Activity {
+function activity(
+  fields: Partial<Activity> & Pick<Activity, 'id' | 'kind' | 'description' | 'occurred_at'>,
+): Activity {
   return {
     follow_up_date: null,
     done: false,
@@ -325,15 +368,53 @@ function activity(fields: Partial<Activity> & Pick<Activity, 'id' | 'kind' | 'de
 }
 
 const entries = [
-  activity({ id: 1, kind: 'note', description: 'Met at the trade show', occurred_at: '2026-11-20T09:00:00' }),
-  activity({ id: 4, kind: 'stage_change', description: 'Moved from Proposal to Negotiation', occurred_at: '2026-12-05T10:42:00' }),
-  activity({ id: 2, kind: 'call', description: 'Asked for a quote', occurred_at: '2026-12-01T15:10:00', follow_up_date: '2026-12-02' }),
-  activity({ id: 3, kind: 'email', description: 'Sent the quote', occurred_at: '2026-12-04T16:30:00', follow_up_date: '2026-12-01', done: true }),
+  activity({
+    id: 1,
+    kind: 'note',
+    description: 'Met at the trade show',
+    occurred_at: '2026-11-20T09:00:00',
+  }),
+  activity({
+    id: 4,
+    kind: 'stage_change',
+    description: 'Moved from Proposal to Negotiation',
+    occurred_at: '2026-12-05T10:42:00',
+  }),
+  activity({
+    id: 2,
+    kind: 'call',
+    description: 'Asked for a quote',
+    occurred_at: '2026-12-01T15:10:00',
+    follow_up_date: '2026-12-02',
+  }),
+  activity({
+    id: 3,
+    kind: 'email',
+    description: 'Sent the quote',
+    occurred_at: '2026-12-04T16:30:00',
+    follow_up_date: '2026-12-01',
+    done: true,
+  }),
 ]
 
 function renderTimeline(props: Partial<Parameters<typeof Timeline>[0]> = {}) {
-  const handlers = { onShowMore: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(), onToggleDone: vi.fn() }
-  renderUi(<Timeline items={entries} total={4} today={TODAY} on="contact" hasMore={false} {...handlers} {...props} />)
+  const handlers = {
+    onShowMore: vi.fn(),
+    onEdit: vi.fn(),
+    onDelete: vi.fn(),
+    onToggleDone: vi.fn(),
+  }
+  renderUi(
+    <Timeline
+      items={entries}
+      total={4}
+      today={TODAY}
+      on="contact"
+      hasMore={false}
+      {...handlers}
+      {...props}
+    />,
+  )
   return handlers
 }
 
@@ -378,7 +459,9 @@ describe('Timeline', () => {
 
   it('links each entry to the other record', () => {
     renderTimeline({ on: 'deal' })
-    expect(within(screen.getAllByRole('listitem')[1]).getByRole('link', { name: 'Ana Lima' })).toHaveAttribute('href', '/contacts/1')
+    expect(
+      within(screen.getAllByRole('listitem')[1]).getByRole('link', { name: 'Ana Lima' }),
+    ).toHaveAttribute('href', '/contacts/1')
   })
 
   it('offers "Show more" when there are older entries', async () => {
@@ -402,7 +485,9 @@ describe('ServerDown', () => {
     const user = userEvent.setup()
     const onRetry = vi.fn()
     renderUi(<ServerDown onRetry={onRetry} />)
-    expect(screen.getByRole('heading', { name: "Can't reach Accountable's server" })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: "Can't reach Accountable's server" }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Is npm run dev still running?')
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)

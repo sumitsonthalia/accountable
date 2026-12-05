@@ -1,0 +1,7 @@
+# gitleaks scans the whole repo. The git-ignored .env holds local secrets, so it is allowed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The git-ignored local environment file"
+paths = ['''(^|/)\.env$''']

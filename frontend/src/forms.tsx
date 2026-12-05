@@ -6,8 +6,15 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus } from 'lucide-react'
-import { useId, useRef, useState, type ReactNode } from 'react'
-import { Controller, useForm, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
+import { useId, useState, type ReactNode } from 'react'
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type FieldValues,
+  type Path,
+  type UseFormReturn,
+} from 'react-hook-form'
 import {
   ApiError,
   useContacts,
@@ -42,7 +49,15 @@ import {
   type OrganizationValues,
 } from './lib'
 import { Checkbox, Field, type SearchOption, SearchSelect, Select, fieldAria } from './fields'
-import { ConfirmDelete, SidePanel, Skeleton, Timeline, errorMessage, impactSentences, useToast } from './ui'
+import {
+  ConfirmDelete,
+  SidePanel,
+  Skeleton,
+  Timeline,
+  errorMessage,
+  impactSentences,
+  useToast,
+} from './ui'
 
 // ---------------------------------------------------------------- shared
 
@@ -58,7 +73,11 @@ function useSubmit<V extends FieldValues, T>(
       done(await save(values))
     } catch (error) {
       const fields = Object.keys(form.getValues())
-      if (error instanceof ApiError && error.status === 422 && Object.keys(error.errors).some((f) => fields.includes(f))) {
+      if (
+        error instanceof ApiError &&
+        error.status === 422 &&
+        Object.keys(error.errors).some((f) => fields.includes(f))
+      ) {
         let first = true
         for (const [field, message] of Object.entries(error.errors)) {
           if (!fields.includes(field)) continue
@@ -128,17 +147,40 @@ function TextInput<V extends FieldValues>({
   const error = form.formState.errors[name]?.message as string | undefined
   return (
     <Field id={id} label={label} required={required} error={error} hint={hint}>
-      <input className="input" type={type} {...fieldAria(id, error, required)} {...form.register(name)} {...rest} />
+      <input
+        className="input"
+        type={type}
+        {...fieldAria(id, error, required)}
+        {...form.register(name)}
+        {...rest}
+      />
     </Field>
   )
 }
 
-function TextArea<V extends FieldValues>({ form, name, label, required, rows = 4 }: { form: UseFormReturn<V>; name: Path<V>; label: string; required?: boolean; rows?: number }) {
+function TextArea<V extends FieldValues>({
+  form,
+  name,
+  label,
+  required,
+  rows = 4,
+}: {
+  form: UseFormReturn<V>
+  name: Path<V>
+  label: string
+  required?: boolean
+  rows?: number
+}) {
   const id = useId()
   const error = form.formState.errors[name]?.message as string | undefined
   return (
     <Field id={id} label={label} required={required} error={error}>
-      <textarea className="input textarea" rows={rows} {...fieldAria(id, error, required)} {...form.register(name)} />
+      <textarea
+        className="input textarea"
+        rows={rows}
+        {...fieldAria(id, error, required)}
+        {...form.register(name)}
+      />
     </Field>
   )
 }
@@ -227,7 +269,8 @@ function SearchField<V extends FieldValues>({
   )
 }
 
-const dirty = (form: UseFormReturn<FieldValues>) => Object.keys(form.formState.dirtyFields).length > 0
+const dirty = (form: UseFormReturn<FieldValues>) =>
+  Object.keys(form.formState.dirtyFields).length > 0
 
 // ---------------------------------------------------------------- organization
 
@@ -242,14 +285,26 @@ export function OrganizationFormPanel({
   onClose: () => void
   onSaved?: (saved: Organization) => void
 }) {
-  return open ? <OrganizationForm organization={organization} onClose={onClose} onSaved={onSaved} /> : null
+  return open ? (
+    <OrganizationForm organization={organization} onClose={onClose} onSaved={onSaved} />
+  ) : null
 }
 
-function OrganizationForm({ organization, onClose, onSaved }: { organization?: Organization; onClose: () => void; onSaved?: (saved: Organization) => void }) {
+function OrganizationForm({
+  organization,
+  onClose,
+  onSaved,
+}: {
+  organization?: Organization
+  onClose: () => void
+  onSaved?: (saved: Organization) => void
+}) {
   const formId = useId()
   const toast = useToast()
   const save = useSave<Organization>('organizations')
-  const industries = [...new Set((useOrganizations().data ?? []).map((o) => o.industry).filter(Boolean) as string[])].sort()
+  const industries = [
+    ...new Set((useOrganizations().data ?? []).map((o) => o.industry).filter(Boolean) as string[]),
+  ].sort()
   const form = useForm<OrganizationValues>({
     resolver: zodResolver(organizationSchema),
     defaultValues: {
@@ -270,11 +325,30 @@ function OrganizationForm({ organization, onClose, onSaved }: { organization?: O
   )
   const listId = `${formId}-industries`
   return (
-    <FormPanel title={organization ? 'Edit organization' : 'New organization'} dirty={dirty(form as never)} onClose={onClose} formId={formId} saving={save.isPending}>
+    <FormPanel
+      title={organization ? 'Edit organization' : 'New organization'}
+      dirty={dirty(form as never)}
+      onClose={onClose}
+      formId={formId}
+      saving={save.isPending}
+    >
       <form id={formId} onSubmit={submit} noValidate className="form">
         <TextInput form={form} name="name" label="Name" required autoComplete="off" />
-        <TextInput form={form} name="website" label="Website" placeholder="acme.com" inputMode="url" />
-        <TextInput form={form} name="industry" label="Industry" list={listId} hint="Choose one or type a new one" autoComplete="off" />
+        <TextInput
+          form={form}
+          name="website"
+          label="Website"
+          placeholder="acme.com"
+          inputMode="url"
+        />
+        <TextInput
+          form={form}
+          name="industry"
+          label="Industry"
+          list={listId}
+          hint="Choose one or type a new one"
+          autoComplete="off"
+        />
         <datalist id={listId}>
           {industries.map((industry) => (
             <option key={industry} value={industry} />
@@ -301,10 +375,36 @@ export function ContactFormPanel({
   onClose: () => void
   onSaved?: (saved: Contact) => void
 }) {
-  return open ? <ContactForm contact={contact} defaults={defaults} onClose={onClose} onSaved={onSaved} /> : null
+  return open ? (
+    <ContactForm contact={contact} defaults={defaults} onClose={onClose} onSaved={onSaved} />
+  ) : null
 }
 
-function ContactForm({ contact, defaults, onClose, onSaved }: { contact?: Contact; defaults?: { organization_id?: number }; onClose: () => void; onSaved?: (saved: Contact) => void }) {
+function contactDefaults(
+  contact?: Contact,
+  defaults?: { organization_id?: number },
+): ContactValues {
+  return {
+    name: contact?.name ?? '',
+    email: contact?.email ?? '',
+    phone: contact?.phone ?? '',
+    job_title: contact?.job_title ?? '',
+    organization_id: String(contact?.organization_id ?? defaults?.organization_id ?? ''),
+    status: contact?.status ?? 'lead',
+  }
+}
+
+function ContactForm({
+  contact,
+  defaults,
+  onClose,
+  onSaved,
+}: {
+  contact?: Contact
+  defaults?: { organization_id?: number }
+  onClose: () => void
+  onSaved?: (saved: Contact) => void
+}) {
   const formId = useId()
   const toast = useToast()
   const meta = useMeta().data!
@@ -312,14 +412,7 @@ function ContactForm({ contact, defaults, onClose, onSaved }: { contact?: Contac
   const organizations = useOrganizations().data ?? []
   const form = useForm<ContactValues>({
     resolver: zodResolver(contactSchema),
-    defaultValues: {
-      name: contact?.name ?? '',
-      email: contact?.email ?? '',
-      phone: contact?.phone ?? '',
-      job_title: contact?.job_title ?? '',
-      organization_id: String(contact?.organization_id ?? defaults?.organization_id ?? ''),
-      status: contact?.status ?? 'lead',
-    },
+    defaultValues: contactDefaults(contact, defaults),
   })
   const submit = useSubmit(
     form,
@@ -331,11 +424,32 @@ function ContactForm({ contact, defaults, onClose, onSaved }: { contact?: Contac
     },
   )
   return (
-    <FormPanel title={contact ? 'Edit contact' : 'New contact'} dirty={dirty(form as never)} onClose={onClose} formId={formId} saving={save.isPending}>
+    <FormPanel
+      title={contact ? 'Edit contact' : 'New contact'}
+      dirty={dirty(form as never)}
+      onClose={onClose}
+      formId={formId}
+      saving={save.isPending}
+    >
       <form id={formId} onSubmit={submit} noValidate className="form">
         <TextInput form={form} name="name" label="Name" required autoComplete="off" />
-        <TextInput form={form} name="email" label="Email" type="email" inputMode="email" placeholder="name@company.com" autoComplete="off" />
-        <TextInput form={form} name="phone" label="Phone" type="tel" inputMode="tel" autoComplete="off" />
+        <TextInput
+          form={form}
+          name="email"
+          label="Email"
+          type="email"
+          inputMode="email"
+          placeholder="name@company.com"
+          autoComplete="off"
+        />
+        <TextInput
+          form={form}
+          name="phone"
+          label="Phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+        />
         <TextInput form={form} name="job_title" label="Job title" autoComplete="off" />
         <SearchField
           form={form}
@@ -343,7 +457,11 @@ function ContactForm({ contact, defaults, onClose, onSaved }: { contact?: Contac
           label="Organization"
           placeholder="No organization"
           none="No organization"
-          options={organizations.map((o) => ({ value: String(o.id), label: o.name, hint: o.industry }))}
+          options={organizations.map((o) => ({
+            value: String(o.id),
+            label: o.name,
+            hint: o.industry,
+          }))}
         />
         <SelectField
           form={form}
@@ -378,42 +496,77 @@ export function DealFormPanel({
   onClose: () => void
   onSaved?: (saved: Deal) => void
 }) {
-  return open ? <DealForm deal={deal} defaults={defaults} onClose={onClose} onSaved={onSaved} /> : null
+  return open ? (
+    <DealForm deal={deal} defaults={defaults} onClose={onClose} onSaved={onSaved} />
+  ) : null
 }
 
 /** The main contact list, with the chosen organization's contacts first (R-FORM-2). */
-export function contactOptions(contacts: Contact[], organizationId: string, organizationName?: string): SearchOption[] {
+export function contactOptions(
+  contacts: Contact[],
+  organizationId: string,
+  organizationName?: string,
+): SearchOption[] {
   const options = contacts.map((c) => ({
     value: String(c.id),
     label: c.name,
     hint: c.organization_name ?? null,
-    group: organizationId && String(c.organization_id) === organizationId ? `At ${organizationName ?? 'this organization'}` : organizationId ? 'Everyone else' : undefined,
+    group:
+      organizationId && String(c.organization_id) === organizationId
+        ? `At ${organizationName ?? 'this organization'}`
+        : organizationId
+          ? 'Everyone else'
+          : undefined,
   }))
   if (!organizationId) return options
-  return [...options.filter((o) => o.group !== 'Everyone else'), ...options.filter((o) => o.group === 'Everyone else')]
+  return [
+    ...options.filter((o) => o.group !== 'Everyone else'),
+    ...options.filter((o) => o.group === 'Everyone else'),
+  ]
 }
 
-function DealForm({ deal, defaults, onClose, onSaved }: { deal?: Deal; defaults?: DealDefaults; onClose: () => void; onSaved?: (saved: Deal) => void }) {
+/** The deal's organization and main contact, else the ones it's being created from. */
+function dealLinks(deal?: Deal, defaults?: DealDefaults) {
+  return {
+    organization_id: String(deal?.organization_id ?? defaults?.organization_id ?? ''),
+    contact_id: String(deal?.contact_id ?? defaults?.contact_id ?? ''),
+  }
+}
+
+function dealDefaults(deal?: Deal, defaults?: DealDefaults): DealValues {
+  const stage = deal?.stage ?? defaults?.stage ?? 'new'
+  return {
+    name: deal?.name ?? '',
+    ...dealLinks(deal, defaults),
+    stage,
+    value: deal ? String(deal.value) : '',
+    probability: String(deal?.probability ?? USUAL_PROBABILITY[stage]),
+    close_date: deal?.close_date ?? '',
+  }
+}
+
+function DealForm({
+  deal,
+  defaults,
+  onClose,
+  onSaved,
+}: {
+  deal?: Deal
+  defaults?: DealDefaults
+  onClose: () => void
+  onSaved?: (saved: Deal) => void
+}) {
   const formId = useId()
   const toast = useToast()
   const meta = useMeta().data!
   const save = useSave<Deal>('deals')
   const organizations = useOrganizations().data ?? []
   const contacts = useContacts().data ?? []
-  const stage = deal?.stage ?? defaults?.stage ?? 'new'
   const form = useForm<DealValues>({
     resolver: zodResolver(dealSchema),
-    defaultValues: {
-      name: deal?.name ?? '',
-      organization_id: String(deal?.organization_id ?? defaults?.organization_id ?? ''),
-      contact_id: String(deal?.contact_id ?? defaults?.contact_id ?? ''),
-      stage,
-      value: deal ? String(deal.value) : '',
-      probability: String(deal?.probability ?? USUAL_PROBABILITY[stage]),
-      close_date: deal?.close_date ?? '',
-    },
+    defaultValues: dealDefaults(deal, defaults),
   })
-  const organizationId = form.watch('organization_id')
+  const organizationId = useWatch({ control: form.control, name: 'organization_id' })
   const organizationName = organizations.find((o) => String(o.id) === organizationId)?.name
   const submit = useSubmit(
     form,
@@ -425,7 +578,13 @@ function DealForm({ deal, defaults, onClose, onSaved }: { deal?: Deal; defaults?
     },
   )
   return (
-    <FormPanel title={deal ? 'Edit deal' : 'New deal'} dirty={dirty(form as never)} onClose={onClose} formId={formId} saving={save.isPending}>
+    <FormPanel
+      title={deal ? 'Edit deal' : 'New deal'}
+      dirty={dirty(form as never)}
+      onClose={onClose}
+      formId={formId}
+      saving={save.isPending}
+    >
       <form id={formId} onSubmit={submit} noValidate className="form">
         <TextInput form={form} name="name" label="Name" required autoComplete="off" />
         <SearchField
@@ -434,7 +593,11 @@ function DealForm({ deal, defaults, onClose, onSaved }: { deal?: Deal; defaults?
           label="Organization"
           placeholder="No organization"
           none="No organization"
-          options={organizations.map((o) => ({ value: String(o.id), label: o.name, hint: o.industry }))}
+          options={organizations.map((o) => ({
+            value: String(o.id),
+            label: o.name,
+            hint: o.industry,
+          }))}
         />
         <SearchField
           form={form}
@@ -447,7 +610,9 @@ function DealForm({ deal, defaults, onClose, onSaved }: { deal?: Deal; defaults?
             // Choosing a contact first fills in their organization.
             const picked = contacts.find((c) => String(c.id) === value)
             if (picked?.organization_id && !form.getValues('organization_id')) {
-              form.setValue('organization_id', String(picked.organization_id), { shouldDirty: true })
+              form.setValue('organization_id', String(picked.organization_id), {
+                shouldDirty: true,
+              })
             }
           }}
         />
@@ -459,12 +624,28 @@ function DealForm({ deal, defaults, onClose, onSaved }: { deal?: Deal; defaults?
           options={meta.stages.map((s) => ({ value: s.key, label: s.name }))}
           onPicked={(value) =>
             // R-FORM-3: the stage's usual probability fills in, and can be changed before saving.
-            form.setValue('probability', String(USUAL_PROBABILITY[value as StageKey]), { shouldDirty: true })
+            form.setValue('probability', String(USUAL_PROBABILITY[value as StageKey]), {
+              shouldDirty: true,
+            })
           }
         />
         <div className="form-row">
-          <TextInput form={form} name="value" label="Value ($)" required inputMode="numeric" placeholder={formatMoney(0)} autoComplete="off" />
-          <TextInput form={form} name="probability" label="Probability (%)" inputMode="numeric" autoComplete="off" />
+          <TextInput
+            form={form}
+            name="value"
+            label="Value ($)"
+            required
+            inputMode="numeric"
+            placeholder={formatMoney(0)}
+            autoComplete="off"
+          />
+          <TextInput
+            form={form}
+            name="probability"
+            label="Probability (%)"
+            inputMode="numeric"
+            autoComplete="off"
+          />
         </div>
         <TextInput form={form} name="close_date" label="Close date" type="date" />
       </form>
@@ -488,7 +669,9 @@ export function ActivityFormPanel({
   deals?: Deal[]
   onClose: () => void
 }) {
-  return open ? <ActivityForm activity={activity} link={link} deals={deals} onClose={onClose} /> : null
+  return open ? (
+    <ActivityForm activity={activity} link={link} deals={deals} onClose={onClose} />
+  ) : null
 }
 
 /**
@@ -496,11 +679,47 @@ export function ActivityFormPanel({
  * contact may have changed since it was logged (spec concern 7).
  */
 function dealOptions(deals: Deal[], activity?: Activity): SearchOption[] {
-  const options: SearchOption[] = deals.map((d) => ({ value: String(d.id), label: d.name, hint: formatMoney(d.value) }))
+  const options: SearchOption[] = deals.map((d) => ({
+    value: String(d.id),
+    label: d.name,
+    hint: formatMoney(d.value),
+  }))
   if (activity?.deal_id != null && !deals.some((d) => d.id === activity.deal_id)) {
     options.unshift({ value: String(activity.deal_id), label: activity.deal_name ?? 'Deal' })
   }
   return options
+}
+
+function activityDefaults(today: string, activity?: Activity, deals?: Deal[]): ActivityValues {
+  return {
+    kind: activity && activity.kind !== 'stage_change' ? activity.kind : 'note',
+    description: activity?.description ?? '',
+    occurred_at: activity ? activity.occurred_at.slice(0, 16) : nowOn(today),
+    follow_up_date: activity?.follow_up_date ?? '',
+    done: activity?.done ?? false,
+    deal_id: deals ? String(activity?.deal_id ?? '') : '',
+  }
+}
+
+/** The "Done" checkbox, shown once the activity has a follow-up date. */
+function DoneField({ form }: { form: UseFormReturn<ActivityValues> }) {
+  const followUp = useWatch({ control: form.control, name: 'follow_up_date' })
+  const doneId = useId()
+  if (!followUp) return null
+  return (
+    <Controller
+      control={form.control}
+      name="done"
+      render={({ field }) => (
+        <div className="field field-inline">
+          <Checkbox id={doneId} checked={field.value} onChange={field.onChange} label="Done" />
+          <label htmlFor={doneId} className="field-label">
+            Done
+          </label>
+        </div>
+      )}
+    />
+  )
 }
 
 function ActivityForm({
@@ -520,29 +739,33 @@ function ActivityForm({
   const save = useSave<Activity>('activities')
   const form = useForm<ActivityValues>({
     resolver: zodResolver(activitySchema),
-    defaultValues: {
-      kind: activity && activity.kind !== 'stage_change' ? activity.kind : 'note',
-      description: activity?.description ?? '',
-      occurred_at: activity ? activity.occurred_at.slice(0, 16) : nowOn(meta.today),
-      follow_up_date: activity?.follow_up_date ?? '',
-      done: activity?.done ?? false,
-      deal_id: deals ? String(activity?.deal_id ?? '') : '',
-    },
+    defaultValues: activityDefaults(meta.today, activity, deals),
   })
-  const followUp = form.watch('follow_up_date')
-  const doneId = useId()
   const submit = useSubmit(
     form,
-    (values) => save.mutateAsync({ id: activity?.id, body: activityBody(values, link, deals != null) }),
+    (values) =>
+      save.mutateAsync({ id: activity?.id, body: activityBody(values, link, deals != null) }),
     () => {
       toast('Activity saved')
       onClose()
     },
   )
   return (
-    <FormPanel title={activity ? 'Edit activity' : 'Log activity'} dirty={dirty(form as never)} onClose={onClose} formId={formId} saving={save.isPending}>
+    <FormPanel
+      title={activity ? 'Edit activity' : 'Log activity'}
+      dirty={dirty(form as never)}
+      onClose={onClose}
+      formId={formId}
+      saving={save.isPending}
+    >
       <form id={formId} onSubmit={submit} noValidate className="form">
-        <SelectField form={form} name="kind" label="Type" required options={meta.kinds.map((k) => ({ value: k.key, label: k.name }))} />
+        <SelectField
+          form={form}
+          name="kind"
+          label="Type"
+          required
+          options={meta.kinds.map((k) => ({ value: k.key, label: k.name }))}
+        />
         <TextArea form={form} name="description" label="Description" required rows={3} />
         <TextInput form={form} name="occurred_at" label="When" required type="datetime-local" />
         {deals && (
@@ -556,20 +779,7 @@ function ActivityForm({
           />
         )}
         <TextInput form={form} name="follow_up_date" label="Follow-up date" type="date" />
-        {followUp && (
-          <Controller
-            control={form.control}
-            name="done"
-            render={({ field }) => (
-              <div className="field field-inline">
-                <Checkbox id={doneId} checked={field.value} onChange={field.onChange} label="Done" />
-                <label htmlFor={doneId} className="field-label">
-                  Done
-                </label>
-              </div>
-            )}
-          />
-        )}
+        <DoneField form={form} />
       </form>
     </FormPanel>
   )
@@ -603,9 +813,9 @@ export function DeleteRecordDialog({
   const impact = useDeleteImpact(kind, target?.id ?? null)
   const remove = useDelete(kind)
   // Keep the name while the dialog closes.
-  const last = useRef(target)
-  if (target) last.current = target
-  const shown = target ?? last.current
+  const [last, setLast] = useState(target)
+  if (target && target !== last) setLast(target)
+  const shown = target ?? last
   return (
     <ConfirmDelete
       open={target != null}
@@ -666,7 +876,11 @@ export function TimelinePanel({
     <section className="panel" aria-labelledby={`timeline-${on}-${id}`}>
       <div className="panel-head">
         <h2 id={`timeline-${on}-${id}`}>Timeline</h2>
-        <button type="button" className="button button-primary button-small" onClick={() => setLogging(true)}>
+        <button
+          type="button"
+          className="button button-primary button-small"
+          onClick={() => setLogging(true)}
+        >
           <Plus aria-hidden="true" />
           Log activity
         </button>
@@ -697,7 +911,12 @@ export function TimelinePanel({
       ) : (
         <Skeleton rows={4} height={36} />
       )}
-      <ActivityFormPanel open={logging} link={link} deals={deals} onClose={() => setLogging(false)} />
+      <ActivityFormPanel
+        open={logging}
+        link={link}
+        deals={deals}
+        onClose={() => setLogging(false)}
+      />
       <ActivityFormPanel
         open={editing != null}
         activity={editing ?? undefined}

@@ -21,5 +21,8 @@ Update `docs/STATUS.md` when you finish a piece of work
 ## Testing
 
 - `npm test` runs every test: backend unit tests (pytest), frontend unit tests (Vitest), then the end-to-end tests (Playwright, which starts its own servers and database). It stops at the first suite that fails and exits non-zero.
-- Run `npm test` before you call a piece of work done, and fix failures until it passes.
+- Use `npm test` to run just the tests.
+- `npm run check` runs every check: Prettier and ESLint for the frontend, ruff format and ruff check for the backend, tsc and ty, gitleaks, then `npm test` with at least 80% unit test coverage. It stops at the first check that fails and exits non-zero. Run it before you call a piece of work done, and fix what it finds without weakening any rule: no disable comments, no config changes. If a rule doesn't suit the project, ask first.
+- `npm run check:quick` runs the same checks without the end-to-end tests, for a fast loop while you work.
+- `npm run format` fixes the formatting (Prettier, ruff format and import order).
 - `npm run test:perf` runs the speed tests at 10× the sample data. It is separate because it is slow.

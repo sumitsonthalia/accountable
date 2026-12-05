@@ -4,12 +4,34 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useMeta, useOrganization, useOrganizations, type Contact, type OrganizationRow } from './api'
+import {
+  useMeta,
+  useOrganization,
+  useOrganizations,
+  type Contact,
+  type OrganizationRow,
+} from './api'
 import { DealList } from './Deals'
-import { ContactFormPanel, DealFormPanel, DeleteRecordDialog, OrganizationFormPanel, type DeleteTarget } from './forms'
+import {
+  ContactFormPanel,
+  DealFormPanel,
+  DeleteRecordDialog,
+  OrganizationFormPanel,
+  type DeleteTarget,
+} from './forms'
 import { formatMoney } from './lib'
 import { DataTable, RowActions } from './table'
-import { EmptyState, Fact, LoadError, RecordButtons, RecordState, Skeleton, StatusBadge, WebsiteLink, websiteText } from './ui'
+import {
+  EmptyState,
+  Fact,
+  LoadError,
+  RecordButtons,
+  RecordState,
+  Skeleton,
+  StatusBadge,
+  WebsiteLink,
+  websiteText,
+} from './ui'
 
 // ---------------------------------------------------------------- the table
 
@@ -31,16 +53,32 @@ export function OrganizationsPage() {
           </Link>
         ),
       },
-      { id: 'industry', header: 'Industry', accessorFn: (o) => o.industry ?? undefined, sortUndefined: 'last' },
+      {
+        id: 'industry',
+        header: 'Industry',
+        accessorFn: (o) => o.industry ?? undefined,
+        sortUndefined: 'last',
+      },
       {
         id: 'website',
         header: 'Website',
         accessorFn: (o) => (o.website ? websiteText(o.website) : undefined),
         sortUndefined: 'last',
-        cell: ({ row }) => (row.original.website ? <WebsiteLink url={row.original.website} /> : null),
+        cell: ({ row }) =>
+          row.original.website ? <WebsiteLink url={row.original.website} /> : null,
       },
-      { id: 'contacts', header: 'Contacts', accessorFn: (o) => o.contact_count, meta: { numeric: true } },
-      { id: 'open_deals', header: 'Open deals', accessorFn: (o) => o.open_deal_count, meta: { numeric: true } },
+      {
+        id: 'contacts',
+        header: 'Contacts',
+        accessorFn: (o) => o.contact_count,
+        meta: { numeric: true },
+      },
+      {
+        id: 'open_deals',
+        header: 'Open deals',
+        accessorFn: (o) => o.open_deal_count,
+        meta: { numeric: true },
+      },
       {
         id: 'open_value',
         header: 'Open value',
@@ -84,7 +122,9 @@ export function OrganizationsPage() {
           searchLabel="Search organizations"
           noun="organizations"
           defaultSort={[{ id: 'name', desc: false }]}
-          empty={<EmptyState>No organizations yet. Add the first with "New organization".</EmptyState>}
+          empty={
+            <EmptyState>No organizations yet. Add the first with "New organization".</EmptyState>
+          }
         />
       ) : (
         <div className="panel table-panel">
@@ -92,8 +132,16 @@ export function OrganizationsPage() {
         </div>
       )}
       <OrganizationFormPanel open={adding} onClose={() => setAdding(false)} />
-      <OrganizationFormPanel open={editing != null} organization={editing ?? undefined} onClose={() => setEditing(null)} />
-      <DeleteRecordDialog kind="organizations" target={deleting} onClose={() => setDeleting(null)} />
+      <OrganizationFormPanel
+        open={editing != null}
+        organization={editing ?? undefined}
+        onClose={() => setEditing(null)}
+      />
+      <DeleteRecordDialog
+        kind="organizations"
+        target={deleting}
+        onClose={() => setDeleting(null)}
+      />
     </main>
   )
 }
@@ -140,14 +188,24 @@ export function OrganizationPage({ id }: { id: number }) {
             <h1>{organization.name}</h1>
           </div>
           <dl className="record-facts">
-            <Fact label="Industry">{organization.industry ?? <span className="muted">None</span>}</Fact>
+            <Fact label="Industry">
+              {organization.industry ?? <span className="muted">None</span>}
+            </Fact>
             <Fact label="Website">
-              {organization.website ? <WebsiteLink url={organization.website} /> : <span className="muted">None</span>}
+              {organization.website ? (
+                <WebsiteLink url={organization.website} />
+              ) : (
+                <span className="muted">None</span>
+              )}
             </Fact>
           </dl>
           {organization.notes && <p className="record-notes">{organization.notes}</p>}
         </div>
-        <RecordButtons name={organization.name} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
+        <RecordButtons
+          name={organization.name}
+          onEdit={() => setEditing(true)}
+          onDelete={() => setDeleting(true)}
+        />
       </section>
 
       <section className="panel strip" aria-label="Summary">
@@ -171,7 +229,11 @@ export function OrganizationPage({ id }: { id: number }) {
             <h2 id="organization-contacts">
               Contacts <span className="panel-sub">{organization.contacts.length}</span>
             </h2>
-            <button type="button" className="button button-small" onClick={() => setAddingContact(true)}>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => setAddingContact(true)}
+            >
               <Plus aria-hidden="true" />
               Add contact
             </button>
@@ -183,7 +245,11 @@ export function OrganizationPage({ id }: { id: number }) {
             <h2 id="organization-deals">
               Deals <span className="panel-sub">{organization.deals.length}</span>
             </h2>
-            <button type="button" className="button button-small" onClick={() => setAddingDeal(true)}>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => setAddingDeal(true)}
+            >
               <Plus aria-hidden="true" />
               Add deal
             </button>
@@ -192,9 +258,21 @@ export function OrganizationPage({ id }: { id: number }) {
         </section>
       </div>
 
-      <OrganizationFormPanel open={editing} organization={organization} onClose={() => setEditing(false)} />
-      <ContactFormPanel open={addingContact} defaults={{ organization_id: organization.id }} onClose={() => setAddingContact(false)} />
-      <DealFormPanel open={addingDeal} defaults={{ stage: 'new', organization_id: organization.id }} onClose={() => setAddingDeal(false)} />
+      <OrganizationFormPanel
+        open={editing}
+        organization={organization}
+        onClose={() => setEditing(false)}
+      />
+      <ContactFormPanel
+        open={addingContact}
+        defaults={{ organization_id: organization.id }}
+        onClose={() => setAddingContact(false)}
+      />
+      <DealFormPanel
+        open={addingDeal}
+        defaults={{ stage: 'new', organization_id: organization.id }}
+        onClose={() => setAddingDeal(false)}
+      />
       <DeleteRecordDialog
         kind="organizations"
         target={deleting ? { id: organization.id, name: organization.name } : null}

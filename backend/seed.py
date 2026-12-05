@@ -62,14 +62,62 @@ INDUSTRIES = {
     "Food and drink": ["Foods", "Brewing", "Bakeries", "Kitchens"],
 }
 PREFIXES = [
-    "Saltmarsh", "Copperline", "Verity", "Pinecrest", "Oakridge", "Halvorsen", "Brightwater",
-    "Kestrel", "Fieldstone", "Lumen", "Marlow & Finch", "Tidewater", "Northgate", "Ashford",
-    "Bluehaven", "Cedarline", "Driftwood", "Elmstead", "Foxglove", "Granite Peak", "Harbourside",
-    "Ironbridge", "Juniper", "Kingsway", "Larkspur", "Meadowbank", "Nettlefield", "Orchard Lane",
-    "Pembroke", "Quarry Hill", "Redwater", "Silverbirch", "Thornbury", "Upland", "Vantage",
-    "Westbrook", "Yarrow", "Alder & Rowe", "Beacon", "Coldstream", "Dunmore", "Evergreen",
-    "Fairhaven", "Glenmore", "Hollybrook", "Ivywood", "Kingfisher", "Longmeadow", "Millbrook",
-    "Newhaven", "Oakfield", "Pinewood", "Riverside", "Stonebridge", "Summit", "Waverley",
+    "Saltmarsh",
+    "Copperline",
+    "Verity",
+    "Pinecrest",
+    "Oakridge",
+    "Halvorsen",
+    "Brightwater",
+    "Kestrel",
+    "Fieldstone",
+    "Lumen",
+    "Marlow & Finch",
+    "Tidewater",
+    "Northgate",
+    "Ashford",
+    "Bluehaven",
+    "Cedarline",
+    "Driftwood",
+    "Elmstead",
+    "Foxglove",
+    "Granite Peak",
+    "Harbourside",
+    "Ironbridge",
+    "Juniper",
+    "Kingsway",
+    "Larkspur",
+    "Meadowbank",
+    "Nettlefield",
+    "Orchard Lane",
+    "Pembroke",
+    "Quarry Hill",
+    "Redwater",
+    "Silverbirch",
+    "Thornbury",
+    "Upland",
+    "Vantage",
+    "Westbrook",
+    "Yarrow",
+    "Alder & Rowe",
+    "Beacon",
+    "Coldstream",
+    "Dunmore",
+    "Evergreen",
+    "Fairhaven",
+    "Glenmore",
+    "Hollybrook",
+    "Ivywood",
+    "Kingfisher",
+    "Longmeadow",
+    "Millbrook",
+    "Newhaven",
+    "Oakfield",
+    "Pinewood",
+    "Riverside",
+    "Stonebridge",
+    "Summit",
+    "Waverley",
 ]
 NOTES = [
     "Long-standing customer. Prefers quarterly reviews.",
@@ -82,21 +130,70 @@ NOTES = [
     "Small team, quick decisions.",
 ]
 JOB_TITLES = [
-    "Operations Director", "Finance Manager", "Head of IT", "Office Manager", "Chief Executive",
-    "Procurement Lead", "General Manager", "Practice Manager", "Facilities Manager",
-    "Head of Customer Service", "Managing Director", "Project Manager", "IT Manager",
-    "Commercial Director", "Logistics Coordinator", "Head of Learning", "Owner",
+    "Operations Director",
+    "Finance Manager",
+    "Head of IT",
+    "Office Manager",
+    "Chief Executive",
+    "Procurement Lead",
+    "General Manager",
+    "Practice Manager",
+    "Facilities Manager",
+    "Head of Customer Service",
+    "Managing Director",
+    "Project Manager",
+    "IT Manager",
+    "Commercial Director",
+    "Logistics Coordinator",
+    "Head of Learning",
+    "Owner",
 ]
 DEAL_AREAS = [
-    "Warehouse", "Guest Wi-Fi", "Payroll", "Customer portal", "Data warehouse", "Staff training",
-    "Quality system", "Route planning", "Patient portal", "Cloud cost", "Supplier portal",
-    "Loyalty app", "Security", "Clinic scheduling", "Campus network", "Cold-chain monitoring",
-    "Board reporting", "Front desk", "Freight tracking", "Website", "Phone system", "Backup",
-    "Inventory", "Compliance", "Help desk", "Onboarding", "Analytics", "Point of sale",
+    "Warehouse",
+    "Guest Wi-Fi",
+    "Payroll",
+    "Customer portal",
+    "Data warehouse",
+    "Staff training",
+    "Quality system",
+    "Route planning",
+    "Patient portal",
+    "Cloud cost",
+    "Supplier portal",
+    "Loyalty app",
+    "Security",
+    "Clinic scheduling",
+    "Campus network",
+    "Cold-chain monitoring",
+    "Board reporting",
+    "Front desk",
+    "Freight tracking",
+    "Website",
+    "Phone system",
+    "Backup",
+    "Inventory",
+    "Compliance",
+    "Help desk",
+    "Onboarding",
+    "Analytics",
+    "Point of sale",
 ]
 DEAL_SERVICES = [
-    "audit", "upgrade", "rollout", "pilot", "review", "support renewal", "migration", "redesign",
-    "retainer", "training", "build", "refresh", "integration", "assessment", "maintenance contract",
+    "audit",
+    "upgrade",
+    "rollout",
+    "pilot",
+    "review",
+    "support renewal",
+    "migration",
+    "redesign",
+    "retainer",
+    "training",
+    "build",
+    "refresh",
+    "integration",
+    "assessment",
+    "maintenance contract",
 ]
 CALLS = [
     "Call with {first} about the renewal terms.",
@@ -182,7 +279,13 @@ class _Generator:
         """A time of day on `day`. Today's events are early in the morning, so they've happened."""
         if day >= self.today or early:
             return datetime.combine(day, time(8, self.rng.randint(0, 59)))
-        return datetime.combine(day, time(self.rng.randint(9, 17), self.rng.choice([0, 5, 10, 15, 20, 30, 40, 45, 50])))
+        return datetime.combine(
+            day,
+            time(
+                self.rng.randint(9, 17),
+                self.rng.choice([0, 5, 10, 15, 20, 30, 40, 45, 50]),
+            ),
+        )
 
     def day_between(self, start: date, end: date) -> date:
         if end <= start:
@@ -207,14 +310,18 @@ class _Generator:
                     used.add(name)
                     break
             slug = re.sub(r"[^a-z0-9]", "", name.lower().replace("&", "and"))
-            created = datetime.combine(self.window_start - timedelta(days=self.rng.randint(30, 400)), time(9))
+            created = datetime.combine(
+                self.window_start - timedelta(days=self.rng.randint(30, 400)), time(9)
+            )
             self.data.organizations.append(
                 {
                     "id": i + 1,
                     "name": name,
                     "website": f"https://{slug}.com",
                     "industry": industry,
-                    "notes": self.rng.choice(NOTES) if self.rng.random() < 0.5 else None,
+                    "notes": self.rng.choice(NOTES)
+                    if self.rng.random() < 0.5
+                    else None,
                     "created_at": created,
                     "updated_at": created,
                 }
@@ -234,8 +341,14 @@ class _Generator:
                 # Every organization gets at least one contact, then the rest at random.
                 org = orgs[i] if i < len(orgs) else self.rng.choice(orgs)
             handle = re.sub(r"[^a-z.]", "", f"{first}.{last}".lower())
-            domain = org["website"].removeprefix("https://") if org else self.rng.choice(["gmail.com", "outlook.com", "fastmail.com"])
-            created = datetime.combine(self.window_start - timedelta(days=self.rng.randint(0, 200)), time(10))
+            domain = (
+                org["website"].removeprefix("https://")
+                if org
+                else self.rng.choice(["gmail.com", "outlook.com", "fastmail.com"])
+            )
+            created = datetime.combine(
+                self.window_start - timedelta(days=self.rng.randint(0, 200)), time(10)
+            )
             self.data.contacts.append(
                 {
                     "id": i + 1,
@@ -252,7 +365,9 @@ class _Generator:
         self.contacts_by_org: dict[int, list[dict]] = {}
         for contact in self.data.contacts:
             if contact["organization_id"]:
-                self.contacts_by_org.setdefault(contact["organization_id"], []).append(contact)
+                self.contacts_by_org.setdefault(contact["organization_id"], []).append(
+                    contact
+                )
 
     def close_dates(self, total: int, recent: int) -> list[date]:
         """`recent` dates in the last 30 days (one this month), the rest spread over every month."""
@@ -262,7 +377,10 @@ class _Generator:
         dates += [self.day_between(recent_start, self.today) for _ in range(recent - 1)]
         earlier = []
         for first in self.months:
-            end = min(add_months(first, 1) - timedelta(days=1), recent_start - timedelta(days=1))
+            end = min(
+                add_months(first, 1) - timedelta(days=1),
+                recent_start - timedelta(days=1),
+            )
             if end >= first:
                 earlier.append((first, end))
         weights = [self.rng.uniform(0.7, 1.3) for _ in earlier]
@@ -294,7 +412,11 @@ class _Generator:
                 day = end
             else:
                 span = (end - start).days
-                day = start + timedelta(days=max(1, round(span * (i + 1) / (steps + 1)) + self.rng.randint(-3, 3)))
+                day = start + timedelta(
+                    days=max(
+                        1, round(span * (i + 1) / (steps + 1)) + self.rng.randint(-3, 3)
+                    )
+                )
                 day = min(max(day, start + timedelta(days=1)), end)
             self.stage_changes.append(
                 {
@@ -313,8 +435,14 @@ class _Generator:
     def make_deals(self) -> None:
         self.stage_changes: list[dict] = []
         plans: list[tuple[str, date | None]] = []
-        plans += [("won", d) for d in self.close_dates(self.n(WON_DEALS), self.n(WON_LAST_30_DAYS))]
-        plans += [("lost", d) for d in self.close_dates(self.n(LOST_DEALS), self.n(LOST_LAST_30_DAYS))]
+        plans += [
+            ("won", d)
+            for d in self.close_dates(self.n(WON_DEALS), self.n(WON_LAST_30_DAYS))
+        ]
+        plans += [
+            ("lost", d)
+            for d in self.close_dates(self.n(LOST_DEALS), self.n(LOST_LAST_30_DAYS))
+        ]
         for stage, count in OPEN_DEALS.items():
             plans += [(stage, None) for _ in range(self.n(count))]
         self.rng.shuffle(plans)
@@ -325,12 +453,16 @@ class _Generator:
         for i, (stage, close) in enumerate(plans):
             deal_id = i + 1
             area = self.rng.choice(DEAL_AREAS)
-            service = self.rng.choice([s for s in DEAL_SERVICES if s.split()[0] not in area.lower()])
+            service = self.rng.choice(
+                [s for s in DEAL_SERVICES if s.split()[0] not in area.lower()]
+            )
             name = f"{area} {service}"
             used_names[name] = used_names.get(name, 0) + 1
             if used_names[name] > 1:
                 name = f"{name} phase {used_names[name]}"
-            org_id, contact_id = self.pick_org_and_contact("customer" if stage == "won" else None)
+            org_id, contact_id = self.pick_org_and_contact(
+                "customer" if stage == "won" else None
+            )
             deal = {
                 "id": deal_id,
                 "name": name,
@@ -349,20 +481,30 @@ class _Generator:
                     close = self.today + timedelta(days=self.rng.randint(10, 120))
                 if hand_set_left > 0 and stage != "new":
                     hand_set_left -= 1
-                    deal["probability"] = USUAL_PROBABILITY[stage] + self.rng.choice([-15, -10, 10, 15])
+                    deal["probability"] = USUAL_PROBABILITY[stage] + self.rng.choice(
+                        [-15, -10, 10, 15]
+                    )
                 path = list(OPEN_STAGES[: OPEN_STAGES.index(stage) + 1])
                 furthest = stage
                 self.walk(deal, path, created, self.today - timedelta(days=1))
             else:
-                created = max(close - timedelta(days=self.rng.randint(25, 150)), self.today - timedelta(days=420))
+                assert close is not None  # every closed deal was planned with a date
+                created = max(
+                    close - timedelta(days=self.rng.randint(25, 150)),
+                    self.today - timedelta(days=420),
+                )
                 if stage == "won":
                     furthest = "won"
                     path = ["new", "qualified", "proposal", "negotiation", "won"]
                     if self.rng.random() < 0.1:
                         path.remove("qualified")
                 else:
-                    furthest = self.rng.choices(OPEN_STAGES, weights=[20, 30, 30, 20])[0]
-                    path = list(OPEN_STAGES[: OPEN_STAGES.index(furthest) + 1]) + ["lost"]
+                    furthest = self.rng.choices(OPEN_STAGES, weights=[20, 30, 30, 20])[
+                        0
+                    ]
+                    path = list(OPEN_STAGES[: OPEN_STAGES.index(furthest) + 1]) + [
+                        "lost"
+                    ]
                 self.walk(deal, path, created, close)
             created_at = self.at(created)
             deal.update(
@@ -377,12 +519,26 @@ class _Generator:
         # Positions: open columns by close date, soonest at the top; Won and Lost newest first.
         for stage in ("new", "qualified", "proposal", "negotiation", "won", "lost"):
             column = [d for d in self.data.deals if d["stage"] == stage]
-            column.sort(key=lambda d: (d["close_date"], d["id"]), reverse=stage in ("won", "lost"))
+            column.sort(
+                key=lambda d: (d["close_date"], d["id"]),
+                reverse=stage in ("won", "lost"),
+            )
             for number, deal in enumerate(column, start=1):
                 deal["position"] = float(number)
 
-    def activity(self, kind: str, text: str, occurred: datetime, contact_id: int | None, deal_id: int | None) -> dict:
-        first = self.data.contacts[contact_id - 1]["name"].split()[0] if contact_id else "the team"
+    def activity(
+        self,
+        kind: str,
+        text: str,
+        occurred: datetime,
+        contact_id: int | None,
+        deal_id: int | None,
+    ) -> dict:
+        first = (
+            self.data.contacts[contact_id - 1]["name"].split()[0]
+            if contact_id
+            else "the team"
+        )
         return {
             "kind": kind,
             "contact_id": contact_id,
@@ -398,7 +554,9 @@ class _Generator:
     def make_activities(self) -> None:
         templates = {"call": CALLS, "email": EMAILS, "note": NOTES_LOGGED}
         kinds = list(templates)
-        open_deals = [d for d in self.data.deals if d["stage"] in OPEN_STAGES and d["contact_id"]]
+        open_deals = [
+            d for d in self.data.deals if d["stage"] in OPEN_STAGES and d["contact_id"]
+        ]
         logged: list[dict] = []
 
         # Follow-ups first: on open deals (and their contacts) or on contacts alone.
@@ -409,7 +567,11 @@ class _Generator:
             else:
                 contact_id, deal_id = self.rng.choice(self.data.contacts)["id"], None
             entry = self.activity(
-                self.rng.choice(kinds), self.rng.choice(FOLLOW_UP_TEXTS), self.at(occurred_on), contact_id, deal_id
+                self.rng.choice(kinds),
+                self.rng.choice(FOLLOW_UP_TEXTS),
+                self.at(occurred_on),
+                contact_id,
+                deal_id,
             )
             entry.update(follow_up_date=due, done=done)
             logged.append(entry)
@@ -418,9 +580,17 @@ class _Generator:
             due = self.today - timedelta(days=self.rng.randint(1, 12))
             follow_up(due, due - timedelta(days=self.rng.randint(2, 10)), False)
         for _ in range(self.n(FOLLOW_UPS["upcoming"])):
-            follow_up(self.today + timedelta(days=self.rng.randint(0, 7)), self.today - timedelta(days=self.rng.randint(1, 10)), False)
+            follow_up(
+                self.today + timedelta(days=self.rng.randint(0, 7)),
+                self.today - timedelta(days=self.rng.randint(1, 10)),
+                False,
+            )
         for _ in range(self.n(FOLLOW_UPS["later"])):
-            follow_up(self.today + timedelta(days=self.rng.randint(8, 45)), self.today - timedelta(days=self.rng.randint(1, 20)), False)
+            follow_up(
+                self.today + timedelta(days=self.rng.randint(8, 45)),
+                self.today - timedelta(days=self.rng.randint(1, 20)),
+                False,
+            )
         for _ in range(self.n(FOLLOW_UPS["done"])):
             due = self.today - timedelta(days=self.rng.randint(1, 300))
             follow_up(due, due - timedelta(days=self.rng.randint(1, 14)), True)
@@ -432,25 +602,61 @@ class _Generator:
             if self.rng.random() < 0.65:
                 deal = self.rng.choice(self.data.deals)
                 start = max(deal["created"], self.window_start)
-                end = min(deal["close_date"] if deal["stage"] in ("won", "lost") else yesterday, yesterday)
+                end = min(
+                    deal["close_date"]
+                    if deal["stage"] in ("won", "lost")
+                    else yesterday,
+                    yesterday,
+                )
                 logged.append(
-                    self.activity(kind, self.rng.choice(templates[kind]), self.at(self.day_between(start, end)), deal["contact_id"], deal["id"])
+                    self.activity(
+                        kind,
+                        self.rng.choice(templates[kind]),
+                        self.at(self.day_between(start, end)),
+                        deal["contact_id"],
+                        deal["id"],
+                    )
                 )
             else:
                 contact = self.rng.choice(self.data.contacts)
                 if contact["status"] == "customer" and contact["organization_id"]:
                     # Some customer notes link to one of their deals.
-                    theirs = [d for d in self.data.deals if d["contact_id"] == contact["id"]]
-                    deal_id = self.rng.choice(theirs)["id"] if theirs and self.rng.random() < 0.3 else None
+                    theirs = [
+                        d for d in self.data.deals if d["contact_id"] == contact["id"]
+                    ]
+                    deal_id = (
+                        self.rng.choice(theirs)["id"]
+                        if theirs and self.rng.random() < 0.3
+                        else None
+                    )
                 else:
                     deal_id = None
                 day = self.day_between(self.window_start, yesterday)
-                logged.append(self.activity(kind, self.rng.choice(templates[kind]), self.at(day), contact["id"], deal_id))
+                logged.append(
+                    self.activity(
+                        kind,
+                        self.rng.choice(templates[kind]),
+                        self.at(day),
+                        contact["id"],
+                        deal_id,
+                    )
+                )
 
         everything = logged + self.stage_changes
-        everything.sort(key=lambda a: (a["occurred_at"], a["kind"], a["deal_id"] or 0, a["contact_id"] or 0))
+        everything.sort(
+            key=lambda a: (
+                a["occurred_at"],
+                a["kind"],
+                a["deal_id"] or 0,
+                a["contact_id"] or 0,
+            )
+        )
         for number, entry in enumerate(everything, start=1):
-            entry.update(id=number, created_at=entry["occurred_at"], updated_at=entry["occurred_at"])
+            entry.update(
+                id=number,
+                created_at=entry["occurred_at"],
+                updated_at=entry["occurred_at"],
+            )
         self.data.activities = everything
 
     def generate(self) -> SampleData:
@@ -486,9 +692,15 @@ def seed(engine: Engine, scale: int = 1, seed_value: int = SEED) -> SampleData:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Reset the database to the sample data.")
-    parser.add_argument("--scale", type=int, default=1, help="multiply every count by N (default 1)")
-    parser.add_argument("--db", type=Path, default=None, help="the database file (default: the app's)")
+    parser = argparse.ArgumentParser(
+        description="Reset the database to the sample data."
+    )
+    parser.add_argument(
+        "--scale", type=int, default=1, help="multiply every count by N (default 1)"
+    )
+    parser.add_argument(
+        "--db", type=Path, default=None, help="the database file (default: the app's)"
+    )
     args = parser.parse_args(argv)
     path = args.db.resolve() if args.db else db.db_path()
     engine = db.make_engine(path)

@@ -72,13 +72,17 @@ metadata = MetaData()
 
 def _enum(values: tuple[str, ...], name: str) -> Enum:
     # Stored as text, with a CHECK constraint that rejects anything else.
-    return Enum(*values, name=name, native_enum=False, create_constraint=True, length=20)
+    return Enum(
+        *values, name=name, native_enum=False, create_constraint=True, length=20
+    )
 
 
 def _timestamps() -> list[Column]:
     return [
         Column("created_at", DateTime, nullable=False, default=utc_now),
-        Column("updated_at", DateTime, nullable=False, default=utc_now, onupdate=utc_now),
+        Column(
+            "updated_at", DateTime, nullable=False, default=utc_now, onupdate=utc_now
+        ),
     ]
 
 
@@ -91,7 +95,9 @@ organizations = Table(
     Column("industry", String(100)),
     Column("notes", Text),
     *_timestamps(),
-    CheckConstraint(func.length(func.trim(column("name"))) > 0, name="organization_name_not_blank"),
+    CheckConstraint(
+        func.length(func.trim(column("name"))) > 0, name="organization_name_not_blank"
+    ),
 )
 
 contacts = Table(
@@ -110,7 +116,9 @@ contacts = Table(
     ),
     Column("status", _enum(STATUSES, "contact_status"), nullable=False, default="lead"),
     *_timestamps(),
-    CheckConstraint(func.length(func.trim(column("name"))) > 0, name="contact_name_not_blank"),
+    CheckConstraint(
+        func.length(func.trim(column("name"))) > 0, name="contact_name_not_blank"
+    ),
 )
 
 deals = Table(
@@ -124,17 +132,28 @@ deals = Table(
         ForeignKey("organizations.id", ondelete="SET NULL"),
         index=True,
     ),
-    Column("contact_id", Integer, ForeignKey("contacts.id", ondelete="SET NULL"), index=True),
+    Column(
+        "contact_id",
+        Integer,
+        ForeignKey("contacts.id", ondelete="SET NULL"),
+        index=True,
+    ),
     Column("stage", _enum(STAGES, "deal_stage"), nullable=False),
     Column("value", Integer, nullable=False),
     Column("probability", Integer, nullable=False),
     Column("close_date", Date),
     Column("position", Float, nullable=False),
-    Column("furthest_stage", _enum(FUNNEL_STAGES, "deal_furthest_stage"), nullable=False),
+    Column(
+        "furthest_stage", _enum(FUNNEL_STAGES, "deal_furthest_stage"), nullable=False
+    ),
     *_timestamps(),
-    CheckConstraint(func.length(func.trim(column("name"))) > 0, name="deal_name_not_blank"),
+    CheckConstraint(
+        func.length(func.trim(column("name"))) > 0, name="deal_name_not_blank"
+    ),
     CheckConstraint(column("value") >= 0, name="deal_value_not_negative"),
-    CheckConstraint(column("probability").between(0, 100), name="deal_probability_range"),
+    CheckConstraint(
+        column("probability").between(0, 100), name="deal_probability_range"
+    ),
     Index("ix_deals_stage_position", "stage", "position"),
     Index("ix_deals_close_date", "close_date"),
 )
@@ -144,7 +163,12 @@ activities = Table(
     metadata,
     Column("id", Integer, primary_key=True),
     Column("kind", _enum(KINDS, "activity_kind"), nullable=False),
-    Column("contact_id", Integer, ForeignKey("contacts.id", ondelete="SET NULL"), index=True),
+    Column(
+        "contact_id",
+        Integer,
+        ForeignKey("contacts.id", ondelete="SET NULL"),
+        index=True,
+    ),
     Column("deal_id", Integer, ForeignKey("deals.id", ondelete="SET NULL"), index=True),
     Column("description", Text, nullable=False),
     Column("occurred_at", DateTime, nullable=False),
@@ -154,7 +178,8 @@ activities = Table(
     Column("to_stage", _enum(STAGES, "activity_to_stage")),
     *_timestamps(),
     CheckConstraint(
-        func.length(func.trim(column("description"))) > 0, name="activity_description_not_blank"
+        func.length(func.trim(column("description"))) > 0,
+        name="activity_description_not_blank",
     ),
     CheckConstraint(
         or_(column("contact_id").is_not(None), column("deal_id").is_not(None)),

@@ -7,7 +7,18 @@ deals and stage changes; activities and timelines; deleting; the pipeline; the d
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import Connection, Select, and_, delete, func, insert, or_, select, update
+from sqlalchemy import (
+    Connection,
+    Insert,
+    Select,
+    and_,
+    delete,
+    func,
+    insert,
+    or_,
+    select,
+    update,
+)
 
 from backend import db
 from backend.db import FUNNEL_STAGES, activities, contacts, deals, organizations
@@ -42,7 +53,14 @@ STAGE_NAMES = {
     "won": "Won",
     "lost": "Lost",
 }
-USUAL_PROBABILITY = {"new": 10, "qualified": 25, "proposal": 50, "negotiation": 75, "won": 100, "lost": 0}
+USUAL_PROBABILITY = {
+    "new": 10,
+    "qualified": 25,
+    "proposal": 50,
+    "negotiation": 75,
+    "won": 100,
+    "lost": 0,
+}
 OPEN_STAGES = ("new", "qualified", "proposal", "negotiation")
 CLOSED_STAGES = ("won", "lost")
 STAGE_COLOURS = {
@@ -80,7 +98,11 @@ def further_stage(furthest: str, stage: str) -> str:
     """The furthest stage after moving to `stage`. It only moves up, and never for Lost."""
     if stage == "lost":
         return furthest
-    return stage if FUNNEL_STAGES.index(stage) > FUNNEL_STAGES.index(furthest) else furthest
+    return (
+        stage
+        if FUNNEL_STAGES.index(stage) > FUNNEL_STAGES.index(furthest)
+        else furthest
+    )
 
 
 def meta() -> dict:
@@ -97,7 +119,9 @@ def meta() -> dict:
             for key in db.STAGES
         ],
         "statuses": [{"key": key, "name": key.capitalize()} for key in db.STATUSES],
-        "kinds": [{"key": key, "name": key.capitalize()} for key in ("note", "call", "email")],
+        "kinds": [
+            {"key": key, "name": key.capitalize()} for key in ("note", "call", "email")
+        ],
     }
 
 
@@ -128,7 +152,9 @@ def month_key(first_of_month: date) -> str:
 POSITION_GAP = 1e-6
 
 
-def bottom_position(conn: Connection, stage: str, exclude_id: int | None = None) -> float:
+def bottom_position(
+    conn: Connection, stage: str, exclude_id: int | None = None
+) -> float:
     query = select(func.max(deals.c.position)).where(deals.c.stage == stage)
     if exclude_id is not None:
         query = query.where(deals.c.id != exclude_id)
@@ -138,16 +164,26 @@ def bottom_position(conn: Connection, stage: str, exclude_id: int | None = None)
 
 def renumber(conn: Connection, stage: str, exclude_id: int | None = None) -> None:
     """Numbers a column 1, 2, 3 and so on, keeping its order."""
-    query = select(deals.c.id).where(deals.c.stage == stage).order_by(deals.c.position, deals.c.id)
+    query = (
+        select(deals.c.id)
+        .where(deals.c.stage == stage)
+        .order_by(deals.c.position, deals.c.id)
+    )
     if exclude_id is not None:
         query = query.where(deals.c.id != exclude_id)
     # Read every id first: updating rows while reading the same cursor would revisit them.
     for number, deal_id in enumerate(conn.execute(query).scalars().all(), start=1):
-        conn.execute(update(deals).where(deals.c.id == deal_id).values(position=float(number)))
+        conn.execute(
+            update(deals).where(deals.c.id == deal_id).values(position=float(number))
+        )
 
 
 def position_for(
-    conn: Connection, stage: str, before_id: int | None, after_id: int | None, moving_id: int
+    conn: Connection,
+    stage: str,
+    before_id: int | None,
+    after_id: int | None,
+    moving_id: int,
 ) -> float:
     """The position for a card dropped between `before_id` (above) and `after_id` (below).
 
@@ -160,7 +196,9 @@ def position_for(
         if deal_id == moving_id:
             raise Conflict("A card can't be its own neighbour")
         row = conn.execute(
-            select(deals.c.id, deals.c.position).where(deals.c.id == deal_id, deals.c.stage == stage)
+            select(deals.c.id, deals.c.position).where(
+                deals.c.id == deal_id, deals.c.stage == stage
+            )
         ).first()
         if row is None:
             raise Conflict("The board has changed. It has been reloaded.")
@@ -191,11 +229,20 @@ def _one(conn: Connection, query: Select) -> dict:
     return dict(row._mapping)
 
 
+def _insert(conn: Connection, statement: Insert) -> int:
+    """Run one INSERT and return the new row's id."""
+    key = conn.execute(statement).inserted_primary_key
+    assert key is not None  # a single-row INSERT always reports its key
+    return key[0]
+
+
 def _all(conn: Connection, query: Select) -> list[dict]:
     return [dict(row._mapping) for row in conn.execute(query)]
 
 
-def _require(conn: Connection, table, record_id: int | None, field: str, message: str) -> None:
+def _require(
+    conn: Connection, table, record_id: int | None, field: str, message: str
+) -> None:
     if record_id is None:
         return
     if conn.execute(select(table.c.id).where(table.c.id == record_id)).first() is None:
@@ -235,7 +282,9 @@ def list_organizations(conn: Connection) -> list[dict]:
             func.coalesce(open_deals.c.n, 0).label("open_deal_count"),
             func.coalesce(open_deals.c.value, 0).label("open_value"),
         )
-        .outerjoin(contact_counts, contact_counts.c.organization_id == organizations.c.id)
+        .outerjoin(
+            contact_counts, contact_counts.c.organization_id == organizations.c.id
+        )
         .outerjoin(open_deals, open_deals.c.organization_id == organizations.c.id)
         .order_by(organizations.c.name, organizations.c.id)
     )
@@ -251,7 +300,10 @@ def get_organization(conn: Connection, org_id: int) -> dict:
         .order_by(contacts.c.name, contacts.c.id),
     )
     org["deals"] = _deal_dicts(
-        conn, _deal_query().where(deals.c.organization_id == org_id).order_by(deals.c.close_date.desc(), deals.c.id)
+        conn,
+        _deal_query()
+        .where(deals.c.organization_id == org_id)
+        .order_by(deals.c.close_date.desc(), deals.c.id),
     )
     open_list = [d for d in org["deals"] if is_open(d["stage"])]
     org["summary"] = {
@@ -264,14 +316,16 @@ def get_organization(conn: Connection, org_id: int) -> dict:
 
 def create_organization(conn: Connection, data: dict) -> dict:
     values = {field: data.get(field) for field in ORGANIZATION_FIELDS}
-    org_id = conn.execute(insert(organizations).values(**values)).inserted_primary_key[0]
+    org_id = _insert(conn, insert(organizations).values(**values))
     return get_organization(conn, org_id)
 
 
 def update_organization(conn: Connection, org_id: int, data: dict) -> dict:
     _exists(conn, organizations, org_id)
     values = {field: data.get(field) for field in ORGANIZATION_FIELDS}
-    conn.execute(update(organizations).where(organizations.c.id == org_id).values(**values))
+    conn.execute(
+        update(organizations).where(organizations.c.id == org_id).values(**values)
+    )
     return get_organization(conn, org_id)
 
 
@@ -293,7 +347,10 @@ def list_contacts(conn: Connection) -> list[dict]:
 def get_contact(conn: Connection, contact_id: int) -> dict:
     contact = _one(conn, _contact_query().where(contacts.c.id == contact_id))
     contact["deals"] = _deal_dicts(
-        conn, _deal_query().where(deals.c.contact_id == contact_id).order_by(deals.c.close_date.desc(), deals.c.id)
+        conn,
+        _deal_query()
+        .where(deals.c.contact_id == contact_id)
+        .order_by(deals.c.close_date.desc(), deals.c.id),
     )
     contact["follow_ups"] = _all(
         conn,
@@ -311,13 +368,19 @@ def get_contact(conn: Connection, contact_id: int) -> dict:
 def _contact_values(conn: Connection, data: dict) -> dict:
     values = {field: data.get(field) for field in CONTACT_FIELDS}
     values["status"] = values["status"] or "lead"
-    _require(conn, organizations, values["organization_id"], "organization_id", "Choose an organization from the list")
+    _require(
+        conn,
+        organizations,
+        values["organization_id"],
+        "organization_id",
+        "Choose an organization from the list",
+    )
     return values
 
 
 def create_contact(conn: Connection, data: dict) -> dict:
     values = _contact_values(conn, data)
-    contact_id = conn.execute(insert(contacts).values(**values)).inserted_primary_key[0]
+    contact_id = _insert(conn, insert(contacts).values(**values))
     return get_contact(conn, contact_id)
 
 
@@ -371,8 +434,20 @@ def _deal_row(conn: Connection, deal_id: int):
 
 
 def _check_deal_links(conn: Connection, data: dict) -> None:
-    _require(conn, organizations, data.get("organization_id"), "organization_id", "Choose an organization from the list")
-    _require(conn, contacts, data.get("contact_id"), "contact_id", "Choose a contact from the list")
+    _require(
+        conn,
+        organizations,
+        data.get("organization_id"),
+        "organization_id",
+        "Choose an organization from the list",
+    )
+    _require(
+        conn,
+        contacts,
+        data.get("contact_id"),
+        "contact_id",
+        "Choose a contact from the list",
+    )
 
 
 def create_deal(conn: Connection, data: dict) -> dict:
@@ -387,12 +462,14 @@ def create_deal(conn: Connection, data: dict) -> dict:
         "contact_id": data.get("contact_id"),
         "stage": stage,
         "value": data["value"],
-        "probability": USUAL_PROBABILITY[stage] if data.get("probability") is None else data["probability"],
+        "probability": USUAL_PROBABILITY[stage]
+        if data.get("probability") is None
+        else data["probability"],
         "close_date": close_date,
         "position": bottom_position(conn, stage),
         "furthest_stage": "new" if stage == "lost" else stage,
     }
-    deal_id = conn.execute(insert(deals).values(**values)).inserted_primary_key[0]
+    deal_id = _insert(conn, insert(deals).values(**values))
     return get_deal(conn, deal_id)
 
 
@@ -414,13 +491,17 @@ def change_stage(
     deal = _deal_row(conn, deal_id)
     if deal.stage == stage:
         if position is not None:
-            conn.execute(update(deals).where(deals.c.id == deal_id).values(position=position))
+            conn.execute(
+                update(deals).where(deals.c.id == deal_id).values(position=position)
+            )
         return False
     values: dict[str, Any] = {
         "stage": stage,
         "probability": USUAL_PROBABILITY[stage] if probability is None else probability,
         "furthest_stage": further_stage(deal.furthest_stage, stage),
-        "position": position if position is not None else bottom_position(conn, stage, exclude_id=deal_id),
+        "position": position
+        if position is not None
+        else bottom_position(conn, stage, exclude_id=deal_id),
     }
     if stage in CLOSED_STAGES and set_close_date:
         values["close_date"] = db.today()
@@ -466,7 +547,13 @@ def update_deal(conn: Connection, deal_id: int, data: dict) -> dict:
     return get_deal(conn, deal_id)
 
 
-def move_deal(conn: Connection, deal_id: int, stage: str, before_id: int | None, after_id: int | None) -> dict:
+def move_deal(
+    conn: Connection,
+    deal_id: int,
+    stage: str,
+    before_id: int | None,
+    after_id: int | None,
+) -> dict:
     """The board's drag and the deal page's stage control."""
     _deal_row(conn, deal_id)
     position = position_for(conn, stage, before_id, after_id, deal_id)
@@ -476,7 +563,15 @@ def move_deal(conn: Connection, deal_id: int, stage: str, before_id: int | None,
 
 # ---------------------------------------------------------------- activities and timelines
 
-ACTIVITY_FIELDS = ("kind", "description", "occurred_at", "follow_up_date", "done", "contact_id", "deal_id")
+ACTIVITY_FIELDS = (
+    "kind",
+    "description",
+    "occurred_at",
+    "follow_up_date",
+    "done",
+    "contact_id",
+    "deal_id",
+)
 
 
 def _activity_query() -> Select:
@@ -487,7 +582,9 @@ def _activity_query() -> Select:
             activities,
             contacts.c.name.label("contact_name"),
             deals.c.name.label("deal_name"),
-            func.coalesce(deal_org.c.name, contact_org.c.name).label("organization_name"),
+            func.coalesce(deal_org.c.name, contact_org.c.name).label(
+                "organization_name"
+            ),
         )
         .outerjoin(contacts, contacts.c.id == activities.c.contact_id)
         .outerjoin(deals, deals.c.id == activities.c.deal_id)
@@ -511,11 +608,19 @@ def _activity_row(conn: Connection, activity_id: int):
 
 def _activity_values(conn: Connection, data: dict) -> dict:
     if data["kind"] == "stage_change":
-        raise Conflict("Stage changes are recorded automatically and can't be logged by hand")
+        raise Conflict(
+            "Stage changes are recorded automatically and can't be logged by hand"
+        )
     values = {field: data.get(field) for field in ACTIVITY_FIELDS}
     if values["contact_id"] is None and values["deal_id"] is None:
         raise Invalid("contact_id", "Choose a contact or a deal")
-    _require(conn, contacts, values["contact_id"], "contact_id", "Choose a contact from the list")
+    _require(
+        conn,
+        contacts,
+        values["contact_id"],
+        "contact_id",
+        "Choose a contact from the list",
+    )
     _require(conn, deals, values["deal_id"], "deal_id", "Choose a deal from the list")
     if values["follow_up_date"] is None:
         values["done"] = False
@@ -530,28 +635,40 @@ def create_activity(conn: Connection, data: dict) -> dict:
         values["contact_id"] = conn.execute(
             select(deals.c.contact_id).where(deals.c.id == values["deal_id"])
         ).scalar()
-    activity_id = conn.execute(insert(activities).values(**values)).inserted_primary_key[0]
+    activity_id = _insert(conn, insert(activities).values(**values))
     return get_activity(conn, activity_id)
 
 
 def update_activity(conn: Connection, activity_id: int, data: dict) -> dict:
     _activity_row(conn, activity_id)
     values = _activity_values(conn, data)
-    conn.execute(update(activities).where(activities.c.id == activity_id).values(**values))
+    conn.execute(
+        update(activities).where(activities.c.id == activity_id).values(**values)
+    )
     return get_activity(conn, activity_id)
 
 
 def set_done(conn: Connection, activity_id: int, done: bool) -> dict:
     _activity_row(conn, activity_id)
-    conn.execute(update(activities).where(activities.c.id == activity_id).values(done=done))
+    conn.execute(
+        update(activities).where(activities.c.id == activity_id).values(done=done)
+    )
     return get_activity(conn, activity_id)
 
 
-def timeline(conn: Connection, kind: str, record_id: int, limit: int = 20, offset: int = 0) -> dict:
+def timeline(
+    conn: Connection, kind: str, record_id: int, limit: int = 20, offset: int = 0
+) -> dict:
     """A contact's or deal's timeline, newest first."""
-    table, link = (contacts, activities.c.contact_id) if kind == "contact" else (deals, activities.c.deal_id)
+    table, link = (
+        (contacts, activities.c.contact_id)
+        if kind == "contact"
+        else (deals, activities.c.deal_id)
+    )
     _exists(conn, table, record_id)
-    total = conn.execute(select(func.count()).select_from(activities).where(link == record_id)).scalar()
+    total = conn.execute(
+        select(func.count()).select_from(activities).where(link == record_id)
+    ).scalar()
     items = _all(
         conn,
         _activity_query()
@@ -569,31 +686,73 @@ def timeline(conn: Connection, kind: str, record_id: int, limit: int = 20, offse
 # counts are the rows the delete acts on. Each action is "unlink" or "delete".
 
 
-def _linked_sets(kind: str, record_id: int) -> list[tuple[str, Any, Any, str, str | None]]:
+def _linked_sets(
+    kind: str, record_id: int
+) -> list[tuple[str, Any, Any, str, str | None]]:
     """(name, table, where, action, column to unlink) for each set of linked records."""
     a = activities.c
     if kind == "organization":
         return [
-            ("contacts", contacts, contacts.c.organization_id == record_id, "unlink", "organization_id"),
-            ("deals", deals, deals.c.organization_id == record_id, "unlink", "organization_id"),
+            (
+                "contacts",
+                contacts,
+                contacts.c.organization_id == record_id,
+                "unlink",
+                "organization_id",
+            ),
+            (
+                "deals",
+                deals,
+                deals.c.organization_id == record_id,
+                "unlink",
+                "organization_id",
+            ),
         ]
     if kind == "contact":
         return [
             ("deals", deals, deals.c.contact_id == record_id, "unlink", "contact_id"),
-            ("activities_deleted", activities, and_(a.contact_id == record_id, a.deal_id.is_(None)), "delete", None),
-            ("activities_kept", activities, and_(a.contact_id == record_id, a.deal_id.is_not(None)), "unlink", "contact_id"),
-        ]
-    if kind == "deal":
-        return [
-            ("stage_changes", activities, and_(a.deal_id == record_id, a.kind == "stage_change"), "delete", None),
             (
                 "activities_deleted",
                 activities,
-                and_(a.deal_id == record_id, a.kind != "stage_change", a.contact_id.is_(None)),
+                and_(a.contact_id == record_id, a.deal_id.is_(None)),
                 "delete",
                 None,
             ),
-            ("activities_kept", activities, and_(a.deal_id == record_id, a.contact_id.is_not(None)), "unlink", "deal_id"),
+            (
+                "activities_kept",
+                activities,
+                and_(a.contact_id == record_id, a.deal_id.is_not(None)),
+                "unlink",
+                "contact_id",
+            ),
+        ]
+    if kind == "deal":
+        return [
+            (
+                "stage_changes",
+                activities,
+                and_(a.deal_id == record_id, a.kind == "stage_change"),
+                "delete",
+                None,
+            ),
+            (
+                "activities_deleted",
+                activities,
+                and_(
+                    a.deal_id == record_id,
+                    a.kind != "stage_change",
+                    a.contact_id.is_(None),
+                ),
+                "delete",
+                None,
+            ),
+            (
+                "activities_kept",
+                activities,
+                and_(a.deal_id == record_id, a.contact_id.is_not(None)),
+                "unlink",
+                "deal_id",
+            ),
         ]
     raise ValueError(kind)
 
@@ -607,8 +766,12 @@ def delete_impact(conn: Connection, kind: str, record_id: int) -> dict:
     if name is None:
         raise NotFound()
     counts = {
-        set_name: conn.execute(select(func.count()).select_from(set_table).where(where)).scalar()
-        for set_name, set_table, where, _action, _column in _linked_sets(kind, record_id)
+        set_name: conn.execute(
+            select(func.count()).select_from(set_table).where(where)
+        ).scalar()
+        for set_name, set_table, where, _action, _column in _linked_sets(
+            kind, record_id
+        )
     }
     return {"name": name, **counts}
 
@@ -616,7 +779,9 @@ def delete_impact(conn: Connection, kind: str, record_id: int) -> dict:
 def delete_record(conn: Connection, kind: str, record_id: int) -> dict:
     """Deletes the record, unlinking or deleting its linked records (R-DEL-2 to 4)."""
     impact = delete_impact(conn, kind, record_id)
-    for _set_name, set_table, where, action, column_name in _linked_sets(kind, record_id):
+    for _set_name, set_table, where, action, column_name in _linked_sets(
+        kind, record_id
+    ):
         if action == "delete":
             conn.execute(delete(set_table).where(where))
         else:
@@ -666,7 +831,10 @@ def pipeline(conn: Connection) -> dict:
         "today": today.isoformat(),
         "closed_since": since.isoformat(),
         "columns": columns,
-        "totals": {**_totals(open_cards), "late": sum(1 for c in open_cards if c["is_late"])},
+        "totals": {
+            **_totals(open_cards),
+            "late": sum(1 for c in open_cards if c["is_late"]),
+        },
     }
 
 
@@ -703,7 +871,9 @@ def dashboard(conn: Connection) -> dict:
     def won_between(start: date, end: date) -> dict:
         count, value = conn.execute(
             select(func.count(), func.coalesce(func.sum(deals.c.value), 0)).where(
-                deals.c.stage == "won", deals.c.close_date >= start, deals.c.close_date < end
+                deals.c.stage == "won",
+                deals.c.close_date >= start,
+                deals.c.close_date < end,
             )
         ).one()
         return {"count": count, "value": value}
@@ -724,32 +894,45 @@ def dashboard(conn: Connection) -> dict:
         )
     }
     monthly = []
+    won_total = lost_total = 0
     for first in months:
         key = month_key(first)
         won, lost = by_month.get((key, "won")), by_month.get((key, "lost"))
+        won_count = won.count if won else 0
+        lost_count = lost.count if lost else 0
+        won_total += won_count
+        lost_total += lost_count
         monthly.append(
             {
                 "month": key,
                 "won_value": won.value if won else 0,
-                "won_count": won.count if won else 0,
-                "lost_count": lost.count if lost else 0,
+                "won_count": won_count,
+                "lost_count": lost_count,
             }
         )
-    won_total = sum(m["won_count"] for m in monthly)
-    lost_total = sum(m["lost_count"] for m in monthly)
 
     # Expected revenue of open deals by expected close month, for the next 3 months.
     forecast_end = add_months(this_month, 4)
     forecast_rows = {
         row.month: row.weighted
         for row in conn.execute(
-            select(month.label("month"), func.sum(deals.c.value * deals.c.probability).label("weighted"))
-            .where(is_open_deal, deals.c.close_date >= next_month, deals.c.close_date < forecast_end)
+            select(
+                month.label("month"),
+                func.sum(deals.c.value * deals.c.probability).label("weighted"),
+            )
+            .where(
+                is_open_deal,
+                deals.c.close_date >= next_month,
+                deals.c.close_date < forecast_end,
+            )
             .group_by(month)
         )
     }
     forecast = [
-        {"month": month_key(first), "expected": (forecast_rows.get(month_key(first)) or 0) / 100}
+        {
+            "month": month_key(first),
+            "expected": (forecast_rows.get(month_key(first)) or 0) / 100,
+        }
         for first in (add_months(this_month, i) for i in (1, 2, 3))
     ]
 
@@ -766,20 +949,26 @@ def dashboard(conn: Connection) -> dict:
             .group_by(deals.c.furthest_stage)
         )
     }
-    funnel = []
+    totals: list[tuple[str, int, int]] = []
     count = value = 0
     for stage in reversed(FUNNEL_STAGES):
         row = reached.get(stage)
         count += row.count if row else 0
         value += row.value if row else 0
-        funnel.append({"stage": stage, "count": count, "value": value})
-    funnel.reverse()
-    for previous, layer in zip([None, *funnel[:-1]], funnel):
-        layer["conversion"] = (
+        totals.append((stage, count, value))
+    totals.reverse()
+    funnel = []
+    previous: int | None = None
+    for stage, count, value in totals:
+        conversion = (
             None
             if previous is None
-            else (round(100 * layer["value"] / previous["value"]) if previous["value"] else 0)
+            else (round(100 * value / previous) if previous else 0)
         )
+        funnel.append(
+            {"stage": stage, "count": count, "value": value, "conversion": conversion}
+        )
+        previous = value
 
     # Follow-ups: every overdue one, then those due in the next 7 days, soonest first.
     follow_ups = _all(
@@ -790,7 +979,9 @@ def dashboard(conn: Connection) -> dict:
             activities.c.done.is_(False),
             activities.c.follow_up_date <= today + timedelta(days=FOLLOW_UP_DAYS),
         )
-        .order_by(activities.c.follow_up_date, activities.c.occurred_at, activities.c.id),
+        .order_by(
+            activities.c.follow_up_date, activities.c.occurred_at, activities.c.id
+        ),
     )
 
     recent = _all(
@@ -809,7 +1000,9 @@ def dashboard(conn: Connection) -> dict:
         "win_rate": {
             "won": won_total,
             "lost": lost_total,
-            "percent": round(100 * won_total / (won_total + lost_total)) if won_total + lost_total else None,
+            "percent": round(100 * won_total / (won_total + lost_total))
+            if won_total + lost_total
+            else None,
         },
         "monthly": monthly,
         "forecast": forecast,

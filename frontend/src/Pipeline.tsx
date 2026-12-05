@@ -14,14 +14,42 @@
  *   shared by id between versions of the board (shareBoard), so only the moved card is new.
  */
 
-import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragStartEvent } from '@dnd-kit/core'
+import {
+  DndContext,
+  PointerSensor,
+  useDraggable,
+  useSensor,
+  useSensors,
+  type DragStartEvent,
+} from '@dnd-kit/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { Calendar, Plus } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ApiError, keys, useMeta, useMoveDeal, usePipeline, type Board, type Column, type Deal, type StageKey } from './api'
+import {
+  ApiError,
+  keys,
+  useMeta,
+  useMoveDeal,
+  usePipeline,
+  type Board,
+  type Column,
+  type Deal,
+  type StageKey,
+} from './api'
 import { DealFormPanel } from './forms'
-import { STAGE_NAMES, applyMove, cx, formatDate, formatMoney, initials, isOpen, isSamePlace, neighboursAt, plural } from './lib'
+import {
+  STAGE_NAMES,
+  applyMove,
+  cx,
+  formatDate,
+  formatMoney,
+  initials,
+  isOpen,
+  isSamePlace,
+  neighboursAt,
+  plural,
+} from './lib'
 import { LateBadge, LoadError, Skeleton, errorMessage, useToast } from './ui'
 
 // ---------------------------------------------------------------- cards
@@ -33,11 +61,22 @@ interface CardProps {
 }
 
 /** The card's box. It sits on the list item itself, because `content-visibility` would clip a child's shadow. */
-const cardClass = (deal: Deal) => cx('card', !isOpen(deal.stage) && 'card-mini', deal.is_late && 'card-late')
+const cardClass = (deal: Deal) =>
+  cx('card', !isOpen(deal.stage) && 'card-mini', deal.is_late && 'card-late')
 
-const CardBody = memo(function CardBody({ deal, fill, today, overlay }: CardProps & { overlay?: boolean }) {
+const CardBody = memo(function CardBody({
+  deal,
+  fill,
+  today,
+  overlay,
+}: CardProps & { overlay?: boolean }) {
   const link = (
-    <Link className="card-name" to={`/deals/${deal.id}`} draggable={false} tabIndex={overlay ? -1 : undefined}>
+    <Link
+      className="card-name"
+      to={`/deals/${deal.id}`}
+      draggable={false}
+      tabIndex={overlay ? -1 : undefined}
+    >
       {deal.name}
     </Link>
   )
@@ -136,7 +175,11 @@ const BoardColumn = memo(function BoardColumn({
   const closed = !isOpen(column.stage)
   const titleId = `column-${column.stage}`
   return (
-    <section className={cx('column', closed && 'column-closed')} data-column={column.stage} aria-labelledby={titleId}>
+    <section
+      className={cx('column', closed && 'column-closed')}
+      data-column={column.stage}
+      aria-labelledby={titleId}
+    >
       <header className="column-head">
         <h2 className="column-name" id={titleId}>
           <span className="dot" style={{ background: fill }} aria-hidden="true" />
@@ -149,7 +192,12 @@ const BoardColumn = memo(function BoardColumn({
           <div className="meter-space" />
         ) : (
           <div className="meter" aria-hidden="true">
-            <i style={{ width: `${openValue ? (100 * column.value) / openValue : 0}%`, background: fill }} />
+            <i
+              style={{
+                width: `${openValue ? (100 * column.value) / openValue : 0}%`,
+                background: fill,
+              }}
+            />
           </div>
         )}
         <div className="column-figures mono">
@@ -177,7 +225,8 @@ const BoardColumn = memo(function BoardColumn({
         </DragArea>
         {closed && (
           <p className="lane-note">
-            Closed in the last 30 days · <Link to={`/deals?stage=${column.stage}`}>See all in Deals</Link>
+            Closed in the last 30 days ·{' '}
+            <Link to={`/deals?stage=${column.stage}`}>See all in Deals</Link>
           </p>
         )}
         <button type="button" className="lane-add" onClick={() => onAdd(column.stage)}>
@@ -206,7 +255,9 @@ function findTarget(boardEl: HTMLElement, activeId: number, x: number, y: number
     const rect = columnEl.getBoundingClientRect()
     if (x < rect.left - 7 || x > rect.right + 7) continue
     const list = columnEl.querySelector<HTMLElement>('.cards')!
-    const cards = [...list.children].filter((el) => Number((el as HTMLElement).dataset.dealId) !== activeId) as HTMLElement[]
+    const cards = [...list.children].filter(
+      (el) => Number((el as HTMLElement).dataset.dealId) !== activeId,
+    ) as HTMLElement[]
     // The first card whose middle is below the pointer: cards are in order, so binary search.
     let low = 0
     let high = cards.length
@@ -239,7 +290,9 @@ export default function Pipeline() {
   const client = useQueryClient()
   const toast = useToast()
   const [adding, setAdding] = useState<StageKey | null>(null)
-  const [lifted, setLifted] = useState<{ deal: Deal; width: number; x: number; y: number } | null>(null)
+  const [lifted, setLifted] = useState<{ deal: Deal; width: number; x: number; y: number } | null>(
+    null,
+  )
   const boardRef = useRef<HTMLDivElement>(null)
   const lineRef = useRef<HTMLDivElement>(null)
   const liftedRef = useRef<HTMLDivElement>(null)
@@ -252,7 +305,10 @@ export default function Pipeline() {
   const justDropped = useRef(false)
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
-  const fills = Object.fromEntries(meta.stages.map((s) => [s.key, s.fill])) as Record<StageKey, string>
+  const fills = Object.fromEntries(meta.stages.map((s) => [s.key, s.fill])) as Record<
+    StageKey,
+    string
+  >
 
   const move = useMoveDeal({
     onFailed: (failure) =>
@@ -264,36 +320,49 @@ export default function Pipeline() {
       ),
     onMoved: (deal, vars) => {
       if (vars.stage === 'won' || vars.stage === 'lost') {
-        if (vars.snapshot?.columns.find((c) => c.stage === vars.stage)?.deals.some((d) => d.id === deal.id)) return
-        toast(`${deal.name} moved to ${STAGE_NAMES[vars.stage]}`, { description: 'Close date set to today' })
+        if (
+          vars.snapshot?.columns
+            .find((c) => c.stage === vars.stage)
+            ?.deals.some((d) => d.id === deal.id)
+        )
+          return
+        toast(`${deal.name} moved to ${STAGE_NAMES[vars.stage]}`, {
+          description: 'Close date set to today',
+        })
       }
     },
   })
 
   // While dragging: follow the pointer, scroll the column or board near its edges, move the line.
-  const track = useCallback(() => {
-    const boardEl = boardRef.current
-    const id = dragging.current
-    if (!boardEl || id == null) return
-    const { x, y } = pointer.current
-    if (liftedRef.current) liftedRef.current.style.transform = `translate(${x - grab.current.x}px, ${y - grab.current.y}px) rotate(2deg)`
-    const found = findTarget(boardEl, id, x, y)
-    const line = lineRef.current!
-    if (found) {
-      const listRect = found.list.getBoundingClientRect()
-      if (y > listRect.bottom - EDGE && y < listRect.bottom + EDGE) found.list.scrollTop += Math.ceil((y - (listRect.bottom - EDGE)) / 4)
-      else if (y < listRect.top + EDGE && y > listRect.top - EDGE) found.list.scrollTop -= Math.ceil((listRect.top + EDGE - y) / 4)
-      target.current = found.target
-      line.style.transform = `translate(${found.line.x}px, ${found.line.y - 1}px)`
-      line.style.width = `${found.line.width}px`
-      line.style.display = 'block'
-    } else {
-      target.current = null
-      line.style.display = 'none'
+  const startTracking = useCallback(() => {
+    const track = () => {
+      const boardEl = boardRef.current
+      const id = dragging.current
+      if (!boardEl || id == null) return
+      const { x, y } = pointer.current
+      if (liftedRef.current)
+        liftedRef.current.style.transform = `translate(${x - grab.current.x}px, ${y - grab.current.y}px) rotate(2deg)`
+      const found = findTarget(boardEl, id, x, y)
+      const line = lineRef.current!
+      if (found) {
+        const listRect = found.list.getBoundingClientRect()
+        if (y > listRect.bottom - EDGE && y < listRect.bottom + EDGE)
+          found.list.scrollTop += Math.ceil((y - (listRect.bottom - EDGE)) / 4)
+        else if (y < listRect.top + EDGE && y > listRect.top - EDGE)
+          found.list.scrollTop -= Math.ceil((listRect.top + EDGE - y) / 4)
+        target.current = found.target
+        line.style.transform = `translate(${found.line.x}px, ${found.line.y - 1}px)`
+        line.style.width = `${found.line.width}px`
+        line.style.display = 'block'
+      } else {
+        target.current = null
+        line.style.display = 'none'
+      }
+      const boardRect = boardEl.getBoundingClientRect()
+      if (x > boardRect.right - EDGE) boardEl.scrollLeft += 12
+      else if (x < boardRect.left + EDGE) boardEl.scrollLeft -= 12
+      frame.current = requestAnimationFrame(track)
     }
-    const boardRect = boardEl.getBoundingClientRect()
-    if (x > boardRect.right - EDGE) boardEl.scrollLeft += 12
-    else if (x < boardRect.left + EDGE) boardEl.scrollLeft -= 12
     frame.current = requestAnimationFrame(track)
   }, [])
 
@@ -327,14 +396,16 @@ export default function Pipeline() {
     ghost.current = cardEl
     cardEl.classList.add('card-ghost')
     window.addEventListener('pointermove', onPointerMove)
-    frame.current = requestAnimationFrame(track)
+    startTracking()
     setLifted({ deal, width: rect.width, x: rect.left, y: rect.top })
   }
 
   const onDragEnd = () => {
     const id = dragging.current
     // Work out the last position from the pointer as it was released.
-    if (id != null && boardRef.current) target.current = findTarget(boardRef.current, id, pointer.current.x, pointer.current.y)?.target ?? null
+    if (id != null && boardRef.current)
+      target.current =
+        findTarget(boardRef.current, id, pointer.current.x, pointer.current.y)?.target ?? null
     const drop = target.current
     stopTracking()
     setLifted(null)
@@ -378,7 +449,9 @@ export default function Pipeline() {
               <span className="summary-label">Late</span>
               <b className="mono">{plural(board.totals.late, 'deal')}</b>
             </div>
-            <p className="summary-hint">Drag a card to change its stage. Totals update as soon as it lands.</p>
+            <p className="summary-hint">
+              Drag a card to change its stage. Totals update as soon as it lands.
+            </p>
           </>
         ) : (
           <Skeleton rows={1} height={40} />
@@ -437,7 +510,12 @@ export default function Pipeline() {
           aria-hidden="true"
         >
           <div className={cx(cardClass(lifted.deal), 'card-overlay')}>
-            <CardBody deal={lifted.deal} fill={fills[lifted.deal.stage]} today={meta.today} overlay />
+            <CardBody
+              deal={lifted.deal}
+              fill={fills[lifted.deal.stage]}
+              today={meta.today}
+              overlay
+            />
           </div>
         </div>
       )}

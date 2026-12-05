@@ -17,12 +17,26 @@ import {
   XCircle,
 } from 'lucide-react'
 import { AlertDialog, Dialog, Toast, Tooltip } from 'radix-ui'
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Link } from 'react-router'
-import { ApiError, isServerDown, type Activity, type DeleteImpact, type StageKey, type Status } from './api'
+import {
+  ApiError,
+  isServerDown,
+  type Activity,
+  type DeleteImpact,
+  type StageKey,
+  type Status,
+} from './api'
 import { Checkbox } from './fields'
 import { STAGE_NAMES, cx, formatDate, formatWhen, isOverdue, overdueText, plural } from './lib'
-
 
 // ---------------------------------------------------------------- toasts
 
@@ -34,7 +48,9 @@ interface ToastItem {
   tone: Tone
 }
 
-const ToastContext = createContext<(title: string, options?: { description?: string; tone?: Tone }) => void>(() => {})
+const ToastContext = createContext<
+  (title: string, options?: { description?: string; tone?: Tone }) => void
+>(() => {})
 
 /** Shows a short message in the bottom corner. Errors stay until dismissed (R-SHELL-4). */
 export const useToast = () => useContext(ToastContext)
@@ -43,7 +59,12 @@ export function Toasts({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const next = useRef(1)
   const show = useCallback((title: string, options: { description?: string; tone?: Tone } = {}) => {
-    const item = { id: next.current++, title, description: options.description, tone: options.tone ?? 'success' }
+    const item = {
+      id: next.current++,
+      title,
+      description: options.description,
+      tone: options.tone ?? 'success',
+    }
     setItems((current) => [...current.slice(-3), item])
   }, [])
   const remove = (id: number) => setItems((current) => current.filter((t) => t.id !== id))
@@ -66,7 +87,9 @@ export function Toasts({ children }: { children: ReactNode }) {
             )}
             <div className="toast-text">
               <Toast.Title className="toast-title">{t.title}</Toast.Title>
-              {t.description && <Toast.Description className="toast-description">{t.description}</Toast.Description>}
+              {t.description && (
+                <Toast.Description className="toast-description">{t.description}</Toast.Description>
+              )}
             </div>
             {t.tone === 'error' && (
               <Toast.Close className="icon-button toast-close" aria-label="Dismiss">
@@ -93,7 +116,11 @@ export function StageBadge({ stage }: { stage: StageKey }) {
   return <span className={cx('badge', `stage-${stage}`)}>{STAGE_NAMES[stage]}</span>
 }
 
-const STATUS_NAMES: Record<Status, string> = { lead: 'Lead', qualified: 'Qualified', customer: 'Customer' }
+const STATUS_NAMES: Record<Status, string> = {
+  lead: 'Lead',
+  qualified: 'Qualified',
+  customer: 'Customer',
+}
 
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={cx('badge', `status-${status}`)}>{STATUS_NAMES[status]}</span>
@@ -132,7 +159,11 @@ export function Skeleton({ rows = 6, height = 20 }: { rows?: number; height?: nu
   return (
     <div className="skeleton" aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skeleton-bar" style={{ height, width: `${92 - ((i * 17) % 30)}%` }} />
+        <div
+          key={i}
+          className="skeleton-bar"
+          style={{ height, width: `${92 - ((i * 17) % 30)}%` }}
+        />
       ))}
     </div>
   )
@@ -190,14 +221,27 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
 }
 
 /** Edit and Delete in a record page's header (R-REC-1 to 3). */
-export function RecordButtons({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+export function RecordButtons({
+  name,
+  onEdit,
+  onDelete,
+}: {
+  name: string
+  onEdit: () => void
+  onDelete: () => void
+}) {
   return (
     <div className="record-buttons">
       <button type="button" className="button" onClick={onEdit} aria-label={`Edit ${name}`}>
         <Pencil aria-hidden="true" />
         Edit
       </button>
-      <button type="button" className="button button-quiet-danger" onClick={onDelete} aria-label={`Delete ${name}`}>
+      <button
+        type="button"
+        className="button button-quiet-danger"
+        onClick={onDelete}
+        aria-label={`Delete ${name}`}
+      >
         <Trash2 aria-hidden="true" />
         Delete
       </button>
@@ -314,7 +358,8 @@ export function SidePanel({
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
             // Esc in an open search list closes the list (SearchSelect), not the panel.
-            if (event.target instanceof Element && event.target.closest('.search-select-box')) event.preventDefault()
+            if (event.target instanceof Element && event.target.closest('.search-select-box'))
+              event.preventDefault()
           }}
         >
           <header className="side-head">
@@ -335,7 +380,9 @@ export function SidePanel({
               <AlertDialog.Overlay className="overlay overlay-top" />
               <AlertDialog.Content className="dialog dialog-small" {...discardFocus}>
                 <AlertDialog.Title className="dialog-title">Discard changes?</AlertDialog.Title>
-                <AlertDialog.Description className="dialog-text">What you've typed won't be saved.</AlertDialog.Description>
+                <AlertDialog.Description className="dialog-text">
+                  What you've typed won't be saved.
+                </AlertDialog.Description>
                 <div className="dialog-buttons">
                   <AlertDialog.Cancel className="button">Keep editing</AlertDialog.Cancel>
                   <AlertDialog.Action
@@ -359,34 +406,59 @@ export function SidePanel({
 
 // ---------------------------------------------------------------- ConfirmDelete
 
-/** What deleting will do to linked records, as short sentences (R-DEL-2 to 5). */
-export function impactSentences(kind: 'organizations' | 'contacts' | 'deals' | 'activities', impact?: DeleteImpact): string[] {
-  if (kind === 'activities' || !impact) return []
-  const n = (key: keyof DeleteImpact) => Number(impact[key] ?? 0)
-  if (kind === 'organizations') {
-    const contacts = n('contacts')
-    const deals = n('deals')
-    if (!contacts && !deals) return ['No contacts or deals are linked to it.']
-    const what = [contacts && plural(contacts, 'contact'), deals && plural(deals, 'deal')].filter(Boolean).join(' and ')
-    return [`${what} will stay, with no organization.`]
-  }
+type ImpactCount = (key: keyof DeleteImpact) => number
+
+function organizationImpact(n: ImpactCount): string[] {
+  const contacts = n('contacts')
+  const deals = n('deals')
+  if (!contacts && !deals) return ['No contacts or deals are linked to it.']
+  const what = [contacts && plural(contacts, 'contact'), deals && plural(deals, 'deal')]
+    .filter(Boolean)
+    .join(' and ')
+  return [`${what} will stay, with no organization.`]
+}
+
+function contactImpact(n: ImpactCount): string[] {
   const sentences: string[] = []
-  if (kind === 'contacts') {
-    if (n('deals')) sentences.push(`${plural(n('deals'), 'deal')} will stay, with no main contact.`)
-    if (n('activities_deleted'))
-      sentences.push(`${plural(n('activities_deleted'), 'activity', 'activities')} linked only to this contact will be deleted.`)
-    if (n('activities_kept'))
-      sentences.push(`${plural(n('activities_kept'), 'activity', 'activities')} also linked to a deal will stay on the deal.`)
-    if (!sentences.length) sentences.push('No deals or activities are linked to them.')
-  } else {
-    if (n('stage_changes')) sentences.push(`${plural(n('stage_changes'), 'stage change')} will be deleted.`)
-    if (n('activities_deleted'))
-      sentences.push(`${plural(n('activities_deleted'), 'activity', 'activities')} linked only to this deal will be deleted.`)
-    if (n('activities_kept'))
-      sentences.push(`${plural(n('activities_kept'), 'activity', 'activities')} also linked to a contact will stay on the contact's timeline.`)
-    sentences.push('The main contact is not changed.')
-  }
+  if (n('deals')) sentences.push(`${plural(n('deals'), 'deal')} will stay, with no main contact.`)
+  if (n('activities_deleted'))
+    sentences.push(
+      `${plural(n('activities_deleted'), 'activity', 'activities')} linked only to this contact will be deleted.`,
+    )
+  if (n('activities_kept'))
+    sentences.push(
+      `${plural(n('activities_kept'), 'activity', 'activities')} also linked to a deal will stay on the deal.`,
+    )
+  if (!sentences.length) sentences.push('No deals or activities are linked to them.')
   return sentences
+}
+
+function dealImpact(n: ImpactCount): string[] {
+  const sentences: string[] = []
+  if (n('stage_changes'))
+    sentences.push(`${plural(n('stage_changes'), 'stage change')} will be deleted.`)
+  if (n('activities_deleted'))
+    sentences.push(
+      `${plural(n('activities_deleted'), 'activity', 'activities')} linked only to this deal will be deleted.`,
+    )
+  if (n('activities_kept'))
+    sentences.push(
+      `${plural(n('activities_kept'), 'activity', 'activities')} also linked to a contact will stay on the contact's timeline.`,
+    )
+  sentences.push('The main contact is not changed.')
+  return sentences
+}
+
+/** What deleting will do to linked records, as short sentences (R-DEL-2 to 5). */
+export function impactSentences(
+  kind: 'organizations' | 'contacts' | 'deals' | 'activities',
+  impact?: DeleteImpact,
+): string[] {
+  if (kind === 'activities' || !impact) return []
+  const n: ImpactCount = (key) => Number(impact[key] ?? 0)
+  if (kind === 'organizations') return organizationImpact(n)
+  if (kind === 'contacts') return contactImpact(n)
+  return dealImpact(n)
 }
 
 export function ConfirmDelete({
@@ -427,7 +499,12 @@ export function ConfirmDelete({
           </AlertDialog.Description>
           <div className="dialog-buttons">
             <AlertDialog.Cancel className="button">Cancel</AlertDialog.Cancel>
-            <button type="button" className="button button-danger" onClick={onConfirm} disabled={loading || busy}>
+            <button
+              type="button"
+              className="button button-danger"
+              onClick={onConfirm}
+              disabled={loading || busy}
+            >
               Delete
             </button>
           </div>
@@ -467,9 +544,14 @@ export function Timeline({
   onToggleDone: (activity: Activity, done: boolean) => void
 }) {
   // Newest first by "when", as the backend sends them; the same rule here keeps pages in order.
-  const ordered = useMemo(() => [...items].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id - a.id), [items])
+  const ordered = useMemo(
+    () => [...items].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id - a.id),
+    [items],
+  )
   if (items.length === 0) {
-    return <EmptyState>Nothing logged yet. Log a call, email or note to start the timeline.</EmptyState>
+    return (
+      <EmptyState>Nothing logged yet. Log a call, email or note to start the timeline.</EmptyState>
+    )
   }
   return (
     <div className="timeline">
@@ -482,7 +564,10 @@ export function Timeline({
               ? a.deal_id && { to: `/deals/${a.deal_id}`, label: a.deal_name }
               : a.contact_id && { to: `/contacts/${a.contact_id}`, label: a.contact_name }
           return (
-            <li key={a.id} className={cx('entry', stage && 'entry-stage', overdue && 'entry-overdue')}>
+            <li
+              key={a.id}
+              className={cx('entry', stage && 'entry-stage', overdue && 'entry-overdue')}
+            >
               <span className={cx('entry-icon', `entry-icon-${a.kind}`)}>
                 <KindIcon kind={a.kind} />
               </span>
@@ -517,12 +602,22 @@ export function Timeline({
               {!stage && (
                 <div className="entry-actions">
                   <Tip label="Edit">
-                    <button type="button" className="icon-button" onClick={() => onEdit(a)} aria-label={`Edit ${KIND_LABELS[a.kind].toLowerCase()}: ${a.description}`}>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      onClick={() => onEdit(a)}
+                      aria-label={`Edit ${KIND_LABELS[a.kind].toLowerCase()}: ${a.description}`}
+                    >
                       <Pencil aria-hidden="true" />
                     </button>
                   </Tip>
                   <Tip label="Delete">
-                    <button type="button" className="icon-button icon-danger" onClick={() => onDelete(a)} aria-label={`Delete ${KIND_LABELS[a.kind].toLowerCase()}: ${a.description}`}>
+                    <button
+                      type="button"
+                      className="icon-button icon-danger"
+                      onClick={() => onDelete(a)}
+                      aria-label={`Delete ${KIND_LABELS[a.kind].toLowerCase()}: ${a.description}`}
+                    >
                       <Trash2 aria-hidden="true" />
                     </button>
                   </Tip>
@@ -533,7 +628,12 @@ export function Timeline({
         })}
       </ol>
       {hasMore && (
-        <button type="button" className="button show-more" onClick={onShowMore} disabled={loadingMore}>
+        <button
+          type="button"
+          className="button show-more"
+          onClick={onShowMore}
+          disabled={loadingMore}
+        >
           Show more <span className="muted">({total - items.length} older)</span>
         </button>
       )}

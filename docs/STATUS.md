@@ -106,6 +106,7 @@
   - `npm test` passed 144, 75 and 45.
 
 - **Docs reorganized for future changes, 5 December 2026:** `intent.md` and `plan.md` moved to `docs/changes/mvp/`. `docs/spec.md` now describes the whole product as it stands today: it brings in the problem and the target user from the intent, folds the answered concerns and the plan's choices into the requirements, business rules and design, and records what the build settled (such as the host check, `ACCOUNTABLE_DB_PATH`, the side panel's Esc rules and the pipeline's drag approach). Nothing in it defers to the intent any more. `AGENTS.md` says to read the spec first, and that each change has a folder `docs/changes/<branch name>/` with its `intent.md` and `plan.md`, of which only the current change's is read. `docs/REVIEW.md` now flags code the spec doesn't describe. No code changed.
+- **Quality checks, 5 December 2026:** `npm run check` runs Prettier and ESLint (TypeScript, React Hooks and accessibility recommended rules) for the frontend, ruff format and ruff check for the backend, a cyclomatic complexity limit of 15 (ESLint `complexity`, ruff `C901`), tsc and ty, gitleaks across the repo (the git-ignored `.env` is allowed, in `.gitleaks.toml`), then `npm test` with at least 80% unit test coverage on each side. `npm run check:quick` skips the end-to-end tests and `npm run format` fixes formatting. Prettier covers `frontend/` and `e2e/`, ruff covers `backend/`. The backend speed tests run in their own pytest pass without coverage, which would slow them past their limit. To pass, `create_app` was split into route groups, the deal, contact and activity forms and `impactSentences` were split into helpers, the pipeline's drag loop no longer refers to itself before it's declared, the search box gets focus by a ref instead of `autoFocus`, the delete dialog keeps its last target in state instead of a ref, and the ty errors were fixed by narrowing types. Coverage is now 99% for both: new Vitest tests cover each page, `api.ts` and `main.tsx`. ESLint still warns that React Compiler skips `table.tsx` because of TanStack Table's `useReactTable`; a warning doesn't fail the check.
 
 ## Run, test and reset
 
@@ -113,6 +114,7 @@
 |---|---|
 | Install | `npm install` and `uv sync` (needs Node, uv and Google Chrome) |
 | Start | `npm run dev`, then open `http://localhost:5173`. A new database is made and filled with the sample data the first time. |
+| Check | `npm run check`: every check and test, as `AGENTS.md` describes. `npm run check:quick` skips the end-to-end tests; `npm run format` fixes formatting. |
 | Test | `npm test`: the backend, frontend and end-to-end tests. The end-to-end tests start their own servers on other ports and their own database, so they need nothing else running and don't touch your data. `npm run test:perf` runs the speed tests at 10× the sample data. |
 | Reset | `npm run seed` puts the sample data back. It deletes everything else in the database. |
 

@@ -8,7 +8,8 @@ import { z } from 'zod'
 import type { Activity, Board, Column, Deal, StageKey, Totals } from './api'
 
 /** Class names joined, skipping the ones that are off. */
-export const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ')
+export const cx = (...names: (string | false | null | undefined)[]) =>
+  names.filter(Boolean).join(' ')
 
 // ---------------------------------------------------------------- stages
 
@@ -45,8 +46,18 @@ export const expectedRevenue = (value: number, probability: number) => (value * 
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS_LONG = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ]
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -185,7 +196,11 @@ export function movedDeal(deal: Deal, stage: StageKey, today: string): Deal {
 export function applyMove(board: Board, move: Move, today: string): Board {
   const from = board.columns.find((c) => c.deals.some((d) => d.id === move.dealId))
   if (!from) return board
-  const deal = movedDeal(from.deals.find((d) => d.id === move.dealId)!, move.stage, today)
+  const deal = movedDeal(
+    from.deals.find((d) => d.id === move.dealId)!,
+    move.stage,
+    today,
+  )
   const columns = board.columns.map((column) => {
     if (column.stage !== from.stage && column.stage !== move.stage) return column
     const deals = column.deals.filter((d) => d.id !== move.dealId)
@@ -230,8 +245,17 @@ export function shareBoard(old: Board | undefined, next: Board): Board {
       const kept = known.get(d.id)
       return kept && sameDeal(kept, d) ? kept : d
     })
-    const sameCards = before?.stage === column.stage && before.deals.length === deals.length && deals.every((d, j) => d === before.deals[j])
-    if (sameCards && before.count === column.count && before.value === column.value && before.expected === column.expected) return before
+    const sameCards =
+      before?.stage === column.stage &&
+      before.deals.length === deals.length &&
+      deals.every((d, j) => d === before.deals[j])
+    if (
+      sameCards &&
+      before.count === column.count &&
+      before.value === column.value &&
+      before.expected === column.expected
+    )
+      return before
     return { ...column, deals: sameCards ? before.deals : deals }
   })
   return { ...next, columns }
@@ -284,7 +308,10 @@ const MAX_VALUE = 1_000_000_000
 
 export const organizationSchema = z.object({
   name,
-  website: text(300).refine((v) => v === '' || normalizeWebsite(v) !== null, 'Enter a web address like acme.com'),
+  website: text(300).refine(
+    (v) => v === '' || normalizeWebsite(v) !== null,
+    'Enter a web address like acme.com',
+  ),
   industry: text(100),
   notes: text(5000),
 })
@@ -312,7 +339,10 @@ export const dealSchema = z.object({
   probability: z
     .string()
     .trim()
-    .refine((v) => v === '' || (/^\d+$/.test(v) && Number(v) <= 100), 'Enter a whole number from 0 to 100'),
+    .refine(
+      (v) => v === '' || (/^\d+$/.test(v) && Number(v) <= 100),
+      'Enter a whole number from 0 to 100',
+    ),
   close_date: z.string(),
 })
 

@@ -173,7 +173,10 @@ export function isServerDown(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500)
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  options: { method?: string; body?: unknown } = {},
+): Promise<T> {
   const { method = 'GET', body } = options
   let response: Response
   try {
@@ -227,7 +230,9 @@ export const keys = {
  * delete dialog's counts, which are fetched each time it opens (the record may be gone).
  */
 export function refreshAll(client: QueryClient) {
-  return client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'meta' && query.queryKey[0] !== 'impact' })
+  return client.invalidateQueries({
+    predicate: (query) => query.queryKey[0] !== 'meta' && query.queryKey[0] !== 'impact',
+  })
 }
 
 // ---------------------------------------------------------------- queries
@@ -237,19 +242,28 @@ export function useMeta() {
 }
 
 export const useOrganizations = () =>
-  useQuery({ queryKey: keys.organizations, queryFn: () => api<OrganizationRow[]>('/organizations') })
+  useQuery({
+    queryKey: keys.organizations,
+    queryFn: () => api<OrganizationRow[]>('/organizations'),
+  })
 
 export const useOrganization = (id: number) =>
-  useQuery({ queryKey: keys.organization(id), queryFn: () => api<OrganizationDetail>(`/organizations/${id}`) })
+  useQuery({
+    queryKey: keys.organization(id),
+    queryFn: () => api<OrganizationDetail>(`/organizations/${id}`),
+  })
 
-export const useContacts = () => useQuery({ queryKey: keys.contacts, queryFn: () => api<Contact[]>('/contacts') })
+export const useContacts = () =>
+  useQuery({ queryKey: keys.contacts, queryFn: () => api<Contact[]>('/contacts') })
 
 export const useContact = (id: number) =>
   useQuery({ queryKey: keys.contact(id), queryFn: () => api<ContactDetail>(`/contacts/${id}`) })
 
-export const useDeals = () => useQuery({ queryKey: keys.deals, queryFn: () => api<Deal[]>('/deals') })
+export const useDeals = () =>
+  useQuery({ queryKey: keys.deals, queryFn: () => api<Deal[]>('/deals') })
 
-export const useDeal = (id: number) => useQuery({ queryKey: keys.deal(id), queryFn: () => api<Deal>(`/deals/${id}`) })
+export const useDeal = (id: number) =>
+  useQuery({ queryKey: keys.deal(id), queryFn: () => api<Deal>(`/deals/${id}`) })
 
 export const usePipeline = () =>
   useQuery({
@@ -258,14 +272,16 @@ export const usePipeline = () =>
     structuralSharing: (old, next) => shareBoard(old as Board | undefined, next as Board),
   })
 
-export const useDashboard = () => useQuery({ queryKey: keys.dashboard, queryFn: () => api<Dashboard>('/dashboard') })
+export const useDashboard = () =>
+  useQuery({ queryKey: keys.dashboard, queryFn: () => api<Dashboard>('/dashboard') })
 
 export const TIMELINE_PAGE = 20
 
 export function useTimeline(kind: 'contact' | 'deal', id: number) {
   return useInfiniteQuery({
     queryKey: keys.timeline(kind, id),
-    queryFn: ({ pageParam }) => api<Timeline>(`/${kind}s/${id}/timeline?limit=${TIMELINE_PAGE}&offset=${pageParam}`),
+    queryFn: ({ pageParam }) =>
+      api<Timeline>(`/${kind}s/${id}/timeline?limit=${TIMELINE_PAGE}&offset=${pageParam}`),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((sum, page) => sum + page.items.length, 0)
@@ -291,7 +307,9 @@ export function useSave<T>(kind: RecordKind) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, body }: { id?: number; body: unknown }) =>
-      id ? api<T>(`/${kind}/${id}`, { method: 'PUT', body }) : api<T>(`/${kind}`, { method: 'POST', body }),
+      id
+        ? api<T>(`/${kind}/${id}`, { method: 'PUT', body })
+        : api<T>(`/${kind}`, { method: 'POST', body }),
     onSuccess: () => refreshAll(client),
   })
 }
@@ -302,7 +320,12 @@ export function useDelete(kind: RecordKind) {
     mutationFn: (id: number) => api<unknown>(`/${kind}/${id}`, { method: 'DELETE' }),
     onSuccess: (_data, id) => {
       // The deleted record's own queries would 404, so they're dropped rather than refetched.
-      const single = { organizations: 'organization', contacts: 'contact', deals: 'deal', activities: '' }[kind]
+      const single = {
+        organizations: 'organization',
+        contacts: 'contact',
+        deals: 'deal',
+        activities: '',
+      }[kind]
       if (single) {
         client.removeQueries({ queryKey: [single, id] })
         client.removeQueries({ queryKey: ['timeline', single, id] })
@@ -320,26 +343,37 @@ export function useSetDone() {
     onMutate: async ({ id, done }) => {
       // Every list that shows the follow-up changes the moment it's ticked: the dashboard and
       // a contact's open follow-ups drop it (R-DASH-5), and timelines tick its box.
-      const shown = (key: QueryKey) => ['dashboard', 'contact', 'timeline'].includes(key[0] as string)
+      const shown = (key: QueryKey) =>
+        ['dashboard', 'contact', 'timeline'].includes(key[0] as string)
       await client.cancelQueries({ predicate: (query) => shown(query.queryKey) })
       const before = client.getQueriesData({ predicate: (query) => shown(query.queryKey) })
       const dashboard = client.getQueryData<Dashboard>(keys.dashboard)
       if (dashboard && done) {
         const follow_ups = dashboard.follow_ups.filter((f) => f.id !== id)
-        const follow_ups_overdue = follow_ups.filter((f) => f.follow_up_date! < dashboard.today).length
-        client.setQueryData<Dashboard>(keys.dashboard, { ...dashboard, follow_ups, follow_ups_overdue })
+        const follow_ups_overdue = follow_ups.filter(
+          (f) => f.follow_up_date! < dashboard.today,
+        ).length
+        client.setQueryData<Dashboard>(keys.dashboard, {
+          ...dashboard,
+          follow_ups,
+          follow_ups_overdue,
+        })
       }
       client.setQueriesData<ContactDetail>({ queryKey: ['contact'] }, (contact) =>
-        contact && done ? { ...contact, follow_ups: contact.follow_ups.filter((f) => f.id !== id) } : contact,
+        contact && done
+          ? { ...contact, follow_ups: contact.follow_ups.filter((f) => f.id !== id) }
+          : contact,
       )
-      client.setQueriesData<InfiniteData<Timeline>>({ queryKey: ['timeline'] }, (timeline) =>
-        timeline && {
-          ...timeline,
-          pages: timeline.pages.map((page) => ({
-            ...page,
-            items: page.items.map((a) => (a.id === id ? { ...a, done } : a)),
-          })),
-        },
+      client.setQueriesData<InfiniteData<Timeline>>(
+        { queryKey: ['timeline'] },
+        (timeline) =>
+          timeline && {
+            ...timeline,
+            pages: timeline.pages.map((page) => ({
+              ...page,
+              items: page.items.map((a) => (a.id === id ? { ...a, done } : a)),
+            })),
+          },
       )
       return { before }
     },

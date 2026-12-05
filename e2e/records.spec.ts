@@ -33,7 +33,8 @@ interface Deal {
 // ---------------------------------------------------------------- helpers
 
 const search = (page: Page, noun: string) => page.getByRole('searchbox', { name: `Search ${noun}` })
-const row = (page: Page, name: string) => page.locator('tbody tr').filter({ has: page.getByRole('link', { name, exact: true }) })
+const row = (page: Page, name: string) =>
+  page.locator('tbody tr').filter({ has: page.getByRole('link', { name, exact: true }) })
 const toast = (page: Page, text: string) => page.locator('.toast').filter({ hasText: text })
 const panel = (page: Page, title: string) => page.getByRole('dialog', { name: title })
 const bodyNames = (page: Page) => page.locator('tbody tr td:first-child').allTextContents()
@@ -61,7 +62,10 @@ async function status(request: APIRequestContext, path: string) {
 
 // ---------------------------------------------------------------- organizations
 
-test('organizations: add, find, sort, edit and delete, each surviving a refresh', async ({ page, request }) => {
+test('organizations: add, find, sort, edit and delete, each surviving a refresh', async ({
+  page,
+  request,
+}) => {
   const name = unique('Org ')
   await page.goto('/organizations')
   await page.getByRole('button', { name: 'New organization' }).click()
@@ -76,7 +80,9 @@ test('organizations: add, find, sort, edit and delete, each surviving a refresh'
   await page.reload()
   let found = await find(page, 'organizations', name)
   await expect(found).toContainText('Logistics')
-  await expect(found.getByRole('link', { name: new RegExp(`^${name.slice(4)}\\.com`) })).toHaveAttribute('href', `https://${name.slice(4)}.com`)
+  await expect(
+    found.getByRole('link', { name: new RegExp(`^${name.slice(4)}\\.com`) }),
+  ).toHaveAttribute('href', `https://${name.slice(4)}.com`)
 
   await found.getByRole('button', { name: `Edit ${name}` }).click()
   const edit = panel(page, 'Edit organization')
@@ -88,7 +94,9 @@ test('organizations: add, find, sort, edit and delete, each surviving a refresh'
   found = await find(page, 'organizations', name)
   await expect(found).toContainText('Shipping')
 
-  const saved = (await apiGet<Organization[]>(request, '/api/organizations')).find((o) => o.name === name)!
+  const saved = (await apiGet<Organization[]>(request, '/api/organizations')).find(
+    (o) => o.name === name,
+  )!
   await found.getByRole('button', { name: `Delete ${name}` }).click()
   const dialog = page.getByRole('alertdialog', { name: `Delete ${name}?` })
   await expect(dialog).toContainText('No contacts or deals are linked to it.')
@@ -103,14 +111,21 @@ test('organizations: add, find, sort, edit and delete, each surviving a refresh'
 
 test('organizations sort by a heading, both ways', async ({ page, request }) => {
   const tag = unique('Sorting ')
-  for (const word of ['Bravo', 'Charlie', 'Alpha']) await apiCreate(request, 'organizations', { name: `${tag} ${word}` })
+  for (const word of ['Bravo', 'Charlie', 'Alpha'])
+    await apiCreate(request, 'organizations', { name: `${tag} ${word}` })
   await page.goto('/organizations')
   await search(page, 'organizations').fill(tag)
   await expect(page.locator('tbody tr')).toHaveCount(3)
   expect(await bodyNames(page)).toEqual([`${tag} Alpha`, `${tag} Bravo`, `${tag} Charlie`])
-  await expect(page.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-sort', 'ascending')
+  await expect(page.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
   await page.getByRole('button', { name: 'Name', exact: true }).click()
-  await expect(page.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-sort', 'descending')
+  await expect(page.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  )
   expect(await bodyNames(page)).toEqual([`${tag} Charlie`, `${tag} Bravo`, `${tag} Alpha`])
 })
 
@@ -127,15 +142,27 @@ test('a missing name blocks Save and says why, and a bad website is refused', as
 
   // Cancel asks first, because something was typed.
   await form.getByRole('button', { name: 'Cancel' }).click()
-  await page.getByRole('alertdialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard' }).click()
+  await page
+    .getByRole('alertdialog', { name: 'Discard changes?' })
+    .getByRole('button', { name: 'Discard' })
+    .click()
   await expect(form).toBeHidden()
 })
 
 // ---------------------------------------------------------------- contacts
 
-test('contacts: add a lead, a qualified contact and a customer; edit and delete', async ({ page, request }) => {
-  const org = await apiCreate<Organization>(request, 'organizations', { name: unique('Contact org ') })
-  const names = { Lead: unique('Lead '), Qualified: unique('Qualified '), Customer: unique('Customer ') }
+test('contacts: add a lead, a qualified contact and a customer; edit and delete', async ({
+  page,
+  request,
+}) => {
+  const org = await apiCreate<Organization>(request, 'organizations', {
+    name: unique('Contact org '),
+  })
+  const names = {
+    Lead: unique('Lead '),
+    Qualified: unique('Qualified '),
+    Customer: unique('Customer '),
+  }
   await page.goto('/contacts')
   for (const [statusName, name] of Object.entries(names)) {
     await page.getByRole('button', { name: 'New contact' }).click()
@@ -152,8 +179,14 @@ test('contacts: add a lead, a qualified contact and a customer; edit and delete'
   for (const [statusName, name] of Object.entries(names)) {
     const found = await find(page, 'contacts', name)
     await expect(found).toContainText(statusName)
-    await expect(found.getByRole('link', { name: org.name })).toHaveAttribute('href', `/organizations/${org.id}`)
-    await expect(found.getByRole('link', { name: /@example\.com$/ })).toHaveAttribute('href', /^mailto:/)
+    await expect(found.getByRole('link', { name: org.name })).toHaveAttribute(
+      'href',
+      `/organizations/${org.id}`,
+    )
+    await expect(found.getByRole('link', { name: /@example\.com$/ })).toHaveAttribute(
+      'href',
+      /^mailto:/,
+    )
   }
 
   const found = await find(page, 'contacts', names.Lead)
@@ -165,7 +198,9 @@ test('contacts: add a lead, a qualified contact and a customer; edit and delete'
   await page.reload()
   await expect(await find(page, 'contacts', names.Lead)).toContainText('Customer')
 
-  await row(page, names.Lead).getByRole('button', { name: `Delete ${names.Lead}` }).click()
+  await row(page, names.Lead)
+    .getByRole('button', { name: `Delete ${names.Lead}` })
+    .click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(toast(page, 'Contact deleted')).toBeVisible()
   await page.reload()
@@ -183,7 +218,9 @@ test('a bad email is refused, by the form and by the API', async ({ page, reques
   await expect(form.getByText('Enter an email like name@company.com')).toBeVisible()
   await expect(form.getByLabel('Email')).toBeFocused()
 
-  const response = await request.post('/api/contacts', { data: { name: 'Ana', email: 'ana@acme', status: 'lead' } })
+  const response = await request.post('/api/contacts', {
+    data: { name: 'Ana', email: 'ana@acme', status: 'lead' },
+  })
   expect(response.status()).toBe(422)
   expect((await response.json()).errors).toEqual({ email: 'Enter an email like name@company.com' })
 })
@@ -195,13 +232,20 @@ test('the status filter shows counts, and stays after a refresh', async ({ page,
   const chips = page.getByRole('group', { name: 'Status' })
   await expect(chips.getByRole('button', { name: /^All/ })).toHaveText(`All${contacts.length}`)
   await expect(chips.getByRole('button', { name: /^Lead/ })).toHaveText(`Lead${count('lead')}`)
-  await expect(chips.getByRole('button', { name: /^Customer/ })).toHaveText(`Customer${count('customer')}`)
+  await expect(chips.getByRole('button', { name: /^Customer/ })).toHaveText(
+    `Customer${count('customer')}`,
+  )
 
   await chips.getByRole('button', { name: /^Qualified/ }).click()
   await expect(page).toHaveURL(/\/contacts\?status=qualified$/)
-  await expect(page.getByText(`Showing 1–${Math.min(50, count('qualified'))} of ${count('qualified')}`)).toBeVisible()
+  await expect(
+    page.getByText(`Showing 1–${Math.min(50, count('qualified'))} of ${count('qualified')}`),
+  ).toBeVisible()
   await page.reload()
-  await expect(chips.getByRole('button', { name: /^Qualified/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(chips.getByRole('button', { name: /^Qualified/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   const statuses = await page.locator('tbody tr td:nth-child(2)').allTextContents()
   expect(new Set(statuses)).toEqual(new Set(['Qualified']))
 
@@ -243,7 +287,10 @@ test('deals: add, edit and delete, each surviving a refresh', async ({ page }) =
   await expect(found).toContainText('60%')
 
   await found.getByRole('button', { name: `Delete ${name}` }).click()
-  await page.getByRole('alertdialog', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete' }).click()
+  await page
+    .getByRole('alertdialog', { name: `Delete ${name}?` })
+    .getByRole('button', { name: 'Delete' })
+    .click()
   await expect(toast(page, 'Deal deleted')).toBeVisible()
   await page.reload()
   await search(page, 'deals').fill(name)
@@ -252,7 +299,8 @@ test('deals: add, edit and delete, each surviving a refresh', async ({ page }) =
 
 test('deals sort by value both ways', async ({ page, request }) => {
   const tag = unique('Valued ')
-  for (const value of [300, 100, 200]) await apiCreate(request, 'deals', { name: `${tag} ${value}`, stage: 'new', value })
+  for (const value of [300, 100, 200])
+    await apiCreate(request, 'deals', { name: `${tag} ${value}`, stage: 'new', value })
   await page.goto('/deals')
   await search(page, 'deals').fill(tag)
   await expect(page.locator('tbody tr')).toHaveCount(3)
@@ -262,18 +310,32 @@ test('deals sort by value both ways', async ({ page, request }) => {
   expect(await bodyNames(page)).toEqual([`${tag} 300`, `${tag} 200`, `${tag} 100`])
 })
 
-test('the stage filter shows counts, stays after a refresh, and late deals stand out', async ({ page, request }) => {
+test('the stage filter shows counts, stays after a refresh, and late deals stand out', async ({
+  page,
+  request,
+}) => {
   const meta = await apiGet<{ today: string }>(request, '/api/meta')
-  const yesterday = new Date(Date.parse(`${meta.today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
-  const late = await apiCreate<Deal>(request, 'deals', { name: unique('Late '), stage: 'negotiation', value: 5000, close_date: yesterday })
+  const yesterday = new Date(Date.parse(`${meta.today}T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const late = await apiCreate<Deal>(request, 'deals', {
+    name: unique('Late '),
+    stage: 'negotiation',
+    value: 5000,
+    close_date: yesterday,
+  })
   const deals = await apiGet<Deal[]>(request, '/api/deals')
   const lateCount = deals.filter((d) => d.is_late).length
 
   await page.goto('/deals')
   const chips = page.getByRole('group', { name: 'Stage' })
   await expect(chips.getByRole('button', { name: /^All/ })).toHaveText(`All${deals.length}`)
-  await expect(chips.getByRole('button', { name: /^Open/ })).toHaveText(`Open${deals.filter((d) => !['won', 'lost'].includes(d.stage)).length}`)
-  await expect(chips.getByRole('button', { name: /^Won/ })).toHaveText(`Won${deals.filter((d) => d.stage === 'won').length}`)
+  await expect(chips.getByRole('button', { name: /^Open/ })).toHaveText(
+    `Open${deals.filter((d) => !['won', 'lost'].includes(d.stage)).length}`,
+  )
+  await expect(chips.getByRole('button', { name: /^Won/ })).toHaveText(
+    `Won${deals.filter((d) => d.stage === 'won').length}`,
+  )
   await chips.getByRole('button', { name: /^Late/ }).click()
   await expect(page).toHaveURL(/\/deals\?stage=late$/)
   await expect(page.getByText(`of ${lateCount}`)).toBeVisible()
@@ -288,19 +350,58 @@ test('the stage filter shows counts, stays after a refresh, and late deals stand
 
 // ---------------------------------------------------------------- deleting
 
-test('deleting shows the right counts, Cancel does nothing, and linked records stay', async ({ page, request }) => {
-  const org = await apiCreate<Organization>(request, 'organizations', { name: unique('Linked org ') })
-  const ana = await apiCreate<Contact>(request, 'contacts', { name: unique('Ana '), status: 'customer', organization_id: org.id })
-  const bo = await apiCreate<Contact>(request, 'contacts', { name: unique('Bo '), status: 'lead', organization_id: org.id })
-  const deal = await apiCreate<Deal>(request, 'deals', { name: unique('Linked deal '), stage: 'new', value: 9000, organization_id: org.id, contact_id: ana.id })
+test('deleting shows the right counts, Cancel does nothing, and linked records stay', async ({
+  page,
+  request,
+}) => {
+  const org = await apiCreate<Organization>(request, 'organizations', {
+    name: unique('Linked org '),
+  })
+  const ana = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Ana '),
+    status: 'customer',
+    organization_id: org.id,
+  })
+  const bo = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Bo '),
+    status: 'lead',
+    organization_id: org.id,
+  })
+  const deal = await apiCreate<Deal>(request, 'deals', {
+    name: unique('Linked deal '),
+    stage: 'new',
+    value: 9000,
+    organization_id: org.id,
+    contact_id: ana.id,
+  })
   const when = `${(await apiGet<{ today: string }>(request, '/api/meta')).today}T09:00`
-  await apiCreate(request, 'activities', { kind: 'note', description: 'Only about Ana', occurred_at: when, contact_id: ana.id })
-  const call = await apiCreate<{ id: number }>(request, 'activities', { kind: 'call', description: 'About the deal', occurred_at: when, deal_id: deal.id })
-  expect((await request.post(`/api/deals/${deal.id}/move`, { data: { stage: 'qualified', before_id: null, after_id: null } })).ok()).toBeTruthy()
+  await apiCreate(request, 'activities', {
+    kind: 'note',
+    description: 'Only about Ana',
+    occurred_at: when,
+    contact_id: ana.id,
+  })
+  const call = await apiCreate<{ id: number }>(request, 'activities', {
+    kind: 'call',
+    description: 'About the deal',
+    occurred_at: when,
+    deal_id: deal.id,
+  })
+  expect(
+    (
+      await request.post(`/api/deals/${deal.id}/move`, {
+        data: { stage: 'qualified', before_id: null, after_id: null },
+      })
+    ).ok(),
+  ).toBeTruthy()
 
   // The organization: Cancel first, then Delete.
   await page.goto('/organizations')
-  await (await find(page, 'organizations', org.name)).getByRole('button', { name: `Delete ${org.name}` }).click()
+  await (
+    await find(page, 'organizations', org.name)
+  )
+    .getByRole('button', { name: `Delete ${org.name}` })
+    .click()
   let dialog = page.getByRole('alertdialog', { name: `Delete ${org.name}?` })
   await expect(dialog).toContainText('2 contacts and 1 deal will stay, with no organization.')
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
@@ -309,7 +410,9 @@ test('deleting shows the right counts, Cancel does nothing, and linked records s
   await expect(row(page, org.name)).toBeVisible()
   expect(await status(request, `/api/organizations/${org.id}`)).toBe(200)
 
-  await row(page, org.name).getByRole('button', { name: `Delete ${org.name}` }).click()
+  await row(page, org.name)
+    .getByRole('button', { name: `Delete ${org.name}` })
+    .click()
   await dialog.getByRole('button', { name: 'Delete' }).click()
   await expect(toast(page, 'Organization deleted')).toBeVisible()
   expect(await status(request, `/api/organizations/${org.id}`)).toBe(404)
@@ -319,7 +422,11 @@ test('deleting shows the right counts, Cancel does nothing, and linked records s
 
   // The contact: their deal stays, their own note goes, the call stays on the deal.
   await page.goto('/contacts')
-  await (await find(page, 'contacts', ana.name)).getByRole('button', { name: `Delete ${ana.name}` }).click()
+  await (
+    await find(page, 'contacts', ana.name)
+  )
+    .getByRole('button', { name: `Delete ${ana.name}` })
+    .click()
   dialog = page.getByRole('alertdialog', { name: `Delete ${ana.name}?` })
   await expect(dialog).toContainText('1 deal will stay, with no main contact.')
   await expect(dialog).toContainText('1 activity linked only to this contact will be deleted.')
@@ -327,12 +434,19 @@ test('deleting shows the right counts, Cancel does nothing, and linked records s
   await dialog.getByRole('button', { name: 'Delete' }).click()
   await expect(toast(page, 'Contact deleted')).toBeVisible()
   expect((await apiGet<Deal>(request, `/api/deals/${deal.id}`)).contact_id).toBeNull()
-  const timeline = await apiGet<{ items: { id: number }[] }>(request, `/api/deals/${deal.id}/timeline`)
+  const timeline = await apiGet<{ items: { id: number }[] }>(
+    request,
+    `/api/deals/${deal.id}/timeline`,
+  )
   expect(timeline.items.map((a) => a.id)).toContain(call.id)
 
   // The deal: its stage change and the call (now only on the deal) go.
   await page.goto('/deals')
-  await (await find(page, 'deals', deal.name)).getByRole('button', { name: `Delete ${deal.name}` }).click()
+  await (
+    await find(page, 'deals', deal.name)
+  )
+    .getByRole('button', { name: `Delete ${deal.name}` })
+    .click()
   dialog = page.getByRole('alertdialog', { name: `Delete ${deal.name}?` })
   await expect(dialog).toContainText('1 stage change will be deleted.')
   await expect(dialog).toContainText('1 activity linked only to this deal will be deleted.')
@@ -355,17 +469,40 @@ function addDays(iso: string, days: number) {
 
 const timeline = (page: Page) => page.locator('.timeline-list .entry-text')
 
-test('each record page shows its linked records, and "Add contact" and "Add deal" set the organization', async ({ page, request }) => {
-  const org = await apiCreate<Organization>(request, 'organizations', { name: unique('Page org '), industry: 'Retail', website: 'page-org.com' })
-  const contact = await apiCreate<Contact>(request, 'contacts', { name: unique('Page contact '), status: 'qualified', organization_id: org.id })
-  const deal = await apiCreate<Deal>(request, 'deals', { name: unique('Page deal '), stage: 'proposal', value: 30000, organization_id: org.id, contact_id: contact.id })
+test('each record page shows its linked records, and "Add contact" and "Add deal" set the organization', async ({
+  page,
+  request,
+}) => {
+  const org = await apiCreate<Organization>(request, 'organizations', {
+    name: unique('Page org '),
+    industry: 'Retail',
+    website: 'page-org.com',
+  })
+  const contact = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Page contact '),
+    status: 'qualified',
+    organization_id: org.id,
+  })
+  const deal = await apiCreate<Deal>(request, 'deals', {
+    name: unique('Page deal '),
+    stage: 'proposal',
+    value: 30000,
+    organization_id: org.id,
+    contact_id: contact.id,
+  })
 
   await page.goto(`/organizations/${org.id}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(org.name)
   const contactsPanel = page.getByRole('region', { name: /^Contacts/ })
   const dealsPanel = page.getByRole('region', { name: /^Deals/ })
-  await expect(contactsPanel.getByRole('link', { name: contact.name })).toHaveAttribute('href', `/contacts/${contact.id}`)
-  await expect(dealsPanel.getByRole('link', { name: deal.name })).toHaveAttribute('href', `/deals/${deal.id}`)
+  await expect(contactsPanel.getByRole('link', { name: contact.name })).toHaveAttribute(
+    'href',
+    `/contacts/${contact.id}`,
+  )
+  await expect(dealsPanel.getByRole('link', { name: deal.name })).toHaveAttribute(
+    'href',
+    `/deals/${deal.id}`,
+  )
   await expect(page.getByRole('region', { name: 'Summary' })).toContainText('Open deals1')
   await expect(page.getByRole('region', { name: 'Summary' })).toContainText('$30,000')
 
@@ -390,22 +527,47 @@ test('each record page shows its linked records, and "Add contact" and "Add deal
 
   await contactsPanel.getByRole('link', { name: contact.name }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(contact.name)
-  await expect(page.getByRole('link', { name: org.name }).first()).toHaveAttribute('href', `/organizations/${org.id}`)
-  await expect(page.getByRole('region', { name: /^Deals/ }).getByRole('link', { name: deal.name })).toBeVisible()
+  await expect(page.getByRole('link', { name: org.name }).first()).toHaveAttribute(
+    'href',
+    `/organizations/${org.id}`,
+  )
+  await expect(
+    page.getByRole('region', { name: /^Deals/ }).getByRole('link', { name: deal.name }),
+  ).toBeVisible()
 
-  await page.getByRole('region', { name: /^Deals/ }).getByRole('link', { name: deal.name }).click()
+  await page
+    .getByRole('region', { name: /^Deals/ })
+    .getByRole('link', { name: deal.name })
+    .click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(deal.name)
   const head = page.getByRole('region', { name: 'Deal' })
-  await expect(head.getByRole('link', { name: org.name })).toHaveAttribute('href', `/organizations/${org.id}`)
-  await expect(head.getByRole('link', { name: contact.name })).toHaveAttribute('href', `/contacts/${contact.id}`)
+  await expect(head.getByRole('link', { name: org.name })).toHaveAttribute(
+    'href',
+    `/organizations/${org.id}`,
+  )
+  await expect(head.getByRole('link', { name: contact.name })).toHaveAttribute(
+    'href',
+    `/contacts/${contact.id}`,
+  )
   await expect(head).toContainText('$30,000')
   await expect(head).toContainText('$15,000') // expected revenue at 50%
 })
 
-test('logging a note, call and email on a deal and a contact, newest first, and on the main contact too', async ({ page, request }) => {
+test('logging a note, call and email on a deal and a contact, newest first, and on the main contact too', async ({
+  page,
+  request,
+}) => {
   const day = await today(request)
-  const contact = await apiCreate<Contact>(request, 'contacts', { name: unique('Logger '), status: 'lead' })
-  const deal = await apiCreate<Deal>(request, 'deals', { name: unique('Logged deal '), stage: 'new', value: 1000, contact_id: contact.id })
+  const contact = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Logger '),
+    status: 'lead',
+  })
+  const deal = await apiCreate<Deal>(request, 'deals', {
+    name: unique('Logged deal '),
+    stage: 'new',
+    value: 1000,
+    contact_id: contact.id,
+  })
 
   async function log(kind: string, description: string, when?: string) {
     await page.getByRole('button', { name: 'Log activity' }).click()
@@ -423,23 +585,43 @@ test('logging a note, call and email on a deal and a contact, newest first, and 
   await log('Call', 'Call about the deal', `${addDays(day, -1)}T09:00`)
   await log('Email', 'Email about the deal', `${addDays(day, -3)}T09:00`)
   await log('Note', 'Note about the deal', `${day}T00:01`)
-  await expect(timeline(page)).toHaveText(['Note about the deal', 'Call about the deal', 'Email about the deal'])
+  await expect(timeline(page)).toHaveText([
+    'Note about the deal',
+    'Call about the deal',
+    'Email about the deal',
+  ])
 
   await page.goto(`/contacts/${contact.id}`)
   await log('Note', 'Note about the person', `${addDays(day, -2)}T12:00`)
-  await expect(timeline(page)).toHaveText(['Note about the deal', 'Call about the deal', 'Note about the person', 'Email about the deal'])
+  await expect(timeline(page)).toHaveText([
+    'Note about the deal',
+    'Call about the deal',
+    'Note about the person',
+    'Email about the deal',
+  ])
   // Each entry on the contact's timeline names the deal it's also on.
   const call = page.locator('.entry').filter({ hasText: 'Call about the deal' })
-  await expect(call.getByRole('link', { name: deal.name })).toHaveAttribute('href', `/deals/${deal.id}`)
+  await expect(call.getByRole('link', { name: deal.name })).toHaveAttribute(
+    'href',
+    `/deals/${deal.id}`,
+  )
   await expect(call).toContainText('Yesterday, 09:00')
 
   await page.reload()
-  await expect(timeline(page)).toHaveText(['Note about the deal', 'Call about the deal', 'Note about the person', 'Email about the deal'])
+  await expect(timeline(page)).toHaveText([
+    'Note about the deal',
+    'Call about the deal',
+    'Note about the person',
+    'Email about the deal',
+  ])
 })
 
 test('a follow-up shows on the contact, and Done clears it', async ({ page, request }) => {
   const day = await today(request)
-  const contact = await apiCreate<Contact>(request, 'contacts', { name: unique('Follower '), status: 'lead' })
+  const contact = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Follower '),
+    status: 'lead',
+  })
   await apiCreate(request, 'activities', {
     kind: 'call',
     description: 'Ring back about pricing',
@@ -454,13 +636,23 @@ test('a follow-up shows on the contact, and Done clears it', async ({ page, requ
   await expect(page.locator('.entry-overdue')).toContainText('2 days overdue')
   await followUps.getByRole('checkbox', { name: 'Done: Ring back about pricing' }).click()
   await expect(followUps).toContainText('No open follow-ups.')
-  await expect(page.locator('.entry').filter({ hasText: 'Ring back about pricing' })).toContainText('done')
+  await expect(page.locator('.entry').filter({ hasText: 'Ring back about pricing' })).toContainText(
+    'done',
+  )
 })
 
 test('editing and deleting an activity', async ({ page, request }) => {
   const day = await today(request)
-  const contact = await apiCreate<Contact>(request, 'contacts', { name: unique('Editor '), status: 'lead' })
-  await apiCreate(request, 'activities', { kind: 'note', description: 'First draft', occurred_at: `${day}T08:00`, contact_id: contact.id })
+  const contact = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Editor '),
+    status: 'lead',
+  })
+  await apiCreate(request, 'activities', {
+    kind: 'note',
+    description: 'First draft',
+    occurred_at: `${day}T08:00`,
+    contact_id: contact.id,
+  })
   await page.goto(`/contacts/${contact.id}`)
 
   await page.getByRole('button', { name: 'Edit note: First draft' }).click()
@@ -485,14 +677,22 @@ test('editing and deleting an activity', async ({ page, request }) => {
 
 test('the stage control moves the deal and adds "Moved from … to …"', async ({ page, request }) => {
   const day = await today(request)
-  const deal = await apiCreate<Deal>(request, 'deals', { name: unique('Staged '), stage: 'new', value: 20000, close_date: addDays(day, 40) })
+  const deal = await apiCreate<Deal>(request, 'deals', {
+    name: unique('Staged '),
+    stage: 'new',
+    value: 20000,
+    close_date: addDays(day, 40),
+  })
   await page.goto(`/deals/${deal.id}`)
   const stages = page.getByRole('group', { name: 'Stage' })
   await expect(stages.getByRole('button', { name: 'New' })).toHaveAttribute('aria-current', 'step')
 
   await stages.getByRole('button', { name: 'Qualified' }).click()
   await expect(toast(page, `${deal.name} moved to Qualified`)).toBeVisible()
-  await expect(stages.getByRole('button', { name: 'Qualified' })).toHaveAttribute('aria-current', 'step')
+  await expect(stages.getByRole('button', { name: 'Qualified' })).toHaveAttribute(
+    'aria-current',
+    'step',
+  )
   const head = page.getByRole('region', { name: 'Deal' })
   await expect(head.locator('.fact').filter({ hasText: 'Probability' })).toContainText('25%')
   await expect(page.locator('.entry').first()).toContainText('Moved from New to Qualified')
@@ -509,8 +709,15 @@ test('the stage control moves the deal and adds "Moved from … to …"', async 
 
 test('deleting from a record page goes back to its table', async ({ page, request }) => {
   const org = await apiCreate<Organization>(request, 'organizations', { name: unique('Gone org ') })
-  const contact = await apiCreate<Contact>(request, 'contacts', { name: unique('Gone contact '), status: 'lead' })
-  const deal = await apiCreate<Deal>(request, 'deals', { name: unique('Gone deal '), stage: 'new', value: 100 })
+  const contact = await apiCreate<Contact>(request, 'contacts', {
+    name: unique('Gone contact '),
+    status: 'lead',
+  })
+  const deal = await apiCreate<Deal>(request, 'deals', {
+    name: unique('Gone deal '),
+    stage: 'new',
+    value: 100,
+  })
   for (const [path, record, noun] of [
     ['organizations', org, 'Organization'],
     ['contacts', contact, 'Contact'],
@@ -518,7 +725,10 @@ test('deleting from a record page goes back to its table', async ({ page, reques
   ] as const) {
     await page.goto(`/${path}/${record.id}`)
     await page.getByRole('button', { name: `Delete ${record.name}` }).click()
-    await page.getByRole('alertdialog', { name: `Delete ${record.name}?` }).getByRole('button', { name: 'Delete' }).click()
+    await page
+      .getByRole('alertdialog', { name: `Delete ${record.name}?` })
+      .getByRole('button', { name: 'Delete' })
+      .click()
     await expect(page).toHaveURL(`/${path}`)
     await expect(toast(page, `${noun} deleted`)).toBeVisible()
     expect(await status(request, `/api/${path}/${record.id}`)).toBe(404)

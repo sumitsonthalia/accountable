@@ -10,12 +10,27 @@ import { ContactFormPanel, DeleteRecordDialog, TimelinePanel, type DeleteTarget 
 import { cx, formatDate, isOverdue, overdueText } from './lib'
 import { Checkbox } from './fields'
 import { DataTable, FilterChips, RowActions, useUrlChoice } from './table'
-import { EmptyState, Fact, LoadError, RecordButtons, RecordState, Skeleton, StatusBadge, errorMessage, useToast } from './ui'
+import {
+  EmptyState,
+  Fact,
+  LoadError,
+  RecordButtons,
+  RecordState,
+  Skeleton,
+  StatusBadge,
+  errorMessage,
+  useToast,
+} from './ui'
 
 const STATUS_ORDER = { lead: 0, qualified: 1, customer: 2 }
 
 /** What the table holds with each filter, for "No customers match …". */
-const NOUNS: Record<string, string> = { all: 'contacts', lead: 'leads', qualified: 'qualified contacts', customer: 'customers' }
+const NOUNS: Record<string, string> = {
+  all: 'contacts',
+  lead: 'leads',
+  qualified: 'qualified contacts',
+  customer: 'customers',
+}
 
 const EMPTY: Record<string, string> = {
   all: 'No contacts yet. Add the first with "New contact".',
@@ -59,16 +74,26 @@ export function ContactsPage() {
         sortUndefined: 'last',
         cell: ({ row }) =>
           row.original.organization_id ? (
-            <Link to={`/organizations/${row.original.organization_id}`}>{row.original.organization_name}</Link>
+            <Link to={`/organizations/${row.original.organization_id}`}>
+              {row.original.organization_name}
+            </Link>
           ) : null,
       },
-      { id: 'job_title', header: 'Job title', accessorFn: (c) => c.job_title ?? undefined, sortUndefined: 'last' },
+      {
+        id: 'job_title',
+        header: 'Job title',
+        accessorFn: (c) => c.job_title ?? undefined,
+        sortUndefined: 'last',
+      },
       {
         id: 'email',
         header: 'Email',
         accessorFn: (c) => c.email ?? undefined,
         sortUndefined: 'last',
-        cell: ({ row }) => (row.original.email ? <a href={`mailto:${row.original.email}`}>{row.original.email}</a> : null),
+        cell: ({ row }) =>
+          row.original.email ? (
+            <a href={`mailto:${row.original.email}`}>{row.original.email}</a>
+          ) : null,
       },
       {
         id: 'phone',
@@ -94,10 +119,17 @@ export function ContactsPage() {
     [],
   )
 
-  const shown = useMemo(() => (data && status !== 'all' ? data.filter((c) => c.status === status) : data), [data, status])
+  const shown = useMemo(
+    () => (data && status !== 'all' ? data.filter((c) => c.status === status) : data),
+    [data, status],
+  )
   const chips = [
     { value: 'all', label: 'All', count: data?.length ?? 0 },
-    ...meta.statuses.map((s) => ({ value: s.key, label: s.name, count: data?.filter((c) => c.status === s.key).length ?? 0 })),
+    ...meta.statuses.map((s) => ({
+      value: s.key,
+      label: s.name,
+      count: data?.filter((c) => c.status === s.key).length ?? 0,
+    })),
   ]
 
   if (error && !data) return <LoadError error={error} onRetry={() => void refetch()} />
@@ -129,7 +161,11 @@ export function ContactsPage() {
         </div>
       )}
       <ContactFormPanel open={adding} onClose={() => setAdding(false)} />
-      <ContactFormPanel open={editing != null} contact={editing ?? undefined} onClose={() => setEditing(null)} />
+      <ContactFormPanel
+        open={editing != null}
+        contact={editing ?? undefined}
+        onClose={() => setEditing(null)}
+      />
       <DeleteRecordDialog kind="contacts" target={deleting} onClose={() => setDeleting(null)} />
     </main>
   )
@@ -157,16 +193,21 @@ function FollowUps({ items, today }: { items: Activity[]; today: string }) {
                     { id: a.id, done },
                     {
                       onSuccess: () => toast('Follow-up done'),
-                      onError: (error) => toast(`Not saved. ${errorMessage(error)}`, { tone: 'error' }),
+                      onError: (error) =>
+                        toast(`Not saved. ${errorMessage(error)}`, { tone: 'error' }),
                     },
                   )
                 }
               />
               <span className="follow-up-text">{a.description}</span>
             </div>
-            <div className={cx('list-end', overdue && 'text-alert')}>{formatDate(a.follow_up_date, today)}</div>
+            <div className={cx('list-end', overdue && 'text-alert')}>
+              {formatDate(a.follow_up_date, today)}
+            </div>
             <div className="list-sub">
-              {overdue && <span className="text-alert">{overdueText(a.follow_up_date!, today)}</span>}
+              {overdue && (
+                <span className="text-alert">{overdueText(a.follow_up_date!, today)}</span>
+              )}
               {a.deal_id && <Link to={`/deals/${a.deal_id}`}>{a.deal_name}</Link>}
             </div>
           </li>
@@ -193,25 +234,48 @@ export function ContactPage({ id }: { id: number }) {
             <StatusBadge status={contact.status} />
           </div>
           <dl className="record-facts">
-            <Fact label="Job title">{contact.job_title ?? <span className="muted">None</span>}</Fact>
+            <Fact label="Job title">
+              {contact.job_title ?? <span className="muted">None</span>}
+            </Fact>
             <Fact label="Organization">
               {contact.organization_id ? (
-                <Link to={`/organizations/${contact.organization_id}`}>{contact.organization_name}</Link>
+                <Link to={`/organizations/${contact.organization_id}`}>
+                  {contact.organization_name}
+                </Link>
               ) : (
                 <span className="muted">None</span>
               )}
             </Fact>
             <Fact label="Email">
-              {contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <span className="muted">None</span>}
+              {contact.email ? (
+                <a href={`mailto:${contact.email}`}>{contact.email}</a>
+              ) : (
+                <span className="muted">None</span>
+              )}
             </Fact>
-            <Fact label="Phone">{contact.phone ? <span className="mono">{contact.phone}</span> : <span className="muted">None</span>}</Fact>
+            <Fact label="Phone">
+              {contact.phone ? (
+                <span className="mono">{contact.phone}</span>
+              ) : (
+                <span className="muted">None</span>
+              )}
+            </Fact>
           </dl>
         </div>
-        <RecordButtons name={contact.name} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
+        <RecordButtons
+          name={contact.name}
+          onEdit={() => setEditing(true)}
+          onDelete={() => setDeleting(true)}
+        />
       </section>
 
       <div className="record-grid">
-        <TimelinePanel on="contact" id={contact.id} link={{ contact_id: contact.id, deal_id: null }} deals={contact.deals} />
+        <TimelinePanel
+          on="contact"
+          id={contact.id}
+          link={{ contact_id: contact.id, deal_id: null }}
+          deals={contact.deals}
+        />
         <div className="record-side">
           <section className="panel" aria-labelledby="contact-deals">
             <div className="panel-head">
@@ -219,7 +283,11 @@ export function ContactPage({ id }: { id: number }) {
                 Deals <span className="panel-sub">{contact.deals.length}</span>
               </h2>
             </div>
-            <DealList deals={contact.deals} today={today} empty="Not the main contact on any deal." />
+            <DealList
+              deals={contact.deals}
+              today={today}
+              empty="Not the main contact on any deal."
+            />
           </section>
           <section className="panel" aria-labelledby="contact-follow-ups">
             <div className="panel-head">
