@@ -83,6 +83,15 @@
       - One fix: with a filter and a search, the no-match line said "No contacts match …" when two contacts did match, but not the filter. It now names the filter, as in "No qualified contacts match …" (checked in E-RECORDS).
       - `npm install` warns that `fsevents` has an install script it didn't run. That package only watches files on macOS, and `npm run dev` works without it.
 
+- **`npm test` checked, 5 December 2026:** it runs the backend (pytest), frontend (Vitest) and end-to-end (Playwright `main`) tests in that order, and exits non-zero if any fail. A test made to fail on purpose gave exit code 1 and skipped the end-to-end tests. A full run passed 143 backend, 73 frontend and 45 end-to-end tests. `AGENTS.md` now tells agents to run it.
+
+- **Compared with mockup D again, 5 December 2026:** with `npm run dev` running, Playwright took screenshots of the dashboard and pipeline at 1600px and of each screen in `docs/mockups/d-final.html`, and matching areas were cropped side by side. Fixed to match D:
+  - the forecast band behind the revenue chart is pale Cerulean (`--info` at 5%), not grey, with 6px corners
+  - the revenue chart's y-axis is 52px wide and January sits on its edge, the month labels sit 8px below the plot, the plot starts 16px down, and the lines are 2.5px with a rounded 5–6 dash for the forecast
+  - the funnel pyramid is about 370px wide at the top, not 400px (label columns 138px and 158px)
+  - the pipeline's columns were 2px right of the panels above; a −2px margin on the board takes back the room its padding keeps for focus rings
+  - All other differences come from the data, or are the deliberate ones listed under Phase 8. The console had no errors or warnings. `npm test` passed 143, 73 and 45 afterwards, and `e2e/screenshots/` has the new screenshots.
+
 ## Run, test and reset
 
 | To | Run |

@@ -156,7 +156,7 @@ function RevenueChart({ data }: { data: DashboardData }) {
           </li>
         </ul>
       </div>
-      <ComposedChart responsive style={{ width: '100%', height: 380 }} data={rows} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} title="Revenue won by month, and expected for the next 3 months">
+      <ComposedChart responsive style={{ width: '100%', height: 380 }} data={rows} margin={{ top: 16, right: 4, bottom: 0, left: 0 }} title="Revenue won by month, and expected for the next 3 months">
         <defs>
           <linearGradient id="won-fade" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={WON_FILL} stopOpacity={0.32} />
@@ -172,12 +172,12 @@ function RevenueChart({ data }: { data: DashboardData }) {
             shape={({ x, y, width, height }: { x?: number; y?: number; width?: number; height?: number }) => {
               // A pale band behind the forecast months, from halfway after this month to the edge.
               const step = (width ?? 0) / Math.max(1, data.forecast.length - 1)
-              return <rect x={(x ?? 0) - step / 2} y={y} width={(width ?? 0) + step / 2 + 16} height={height} rx={8} fill="#F2F6F7" />
+              return <rect x={(x ?? 0) - step / 2} y={y} width={(width ?? 0) + step / 2 + 16} height={height} rx={6} fill={FORECAST} fillOpacity={0.05} />
             }}
           />
         )}
-        <XAxis dataKey="month" tickFormatter={monthLabel} axisLine={false} tickLine={false} tick={AXIS} padding={{ left: 8, right: 16 }} />
-        <YAxis tickFormatter={formatMoneyShort} axisLine={false} tickLine={false} tick={AXIS} width={56} />
+        <XAxis dataKey="month" tickFormatter={monthLabel} axisLine={false} tickLine={false} tick={AXIS} tickMargin={8} padding={{ left: 0, right: 12 }} />
+        <YAxis tickFormatter={formatMoneyShort} axisLine={false} tickLine={false} tick={AXIS} width={52} />
         <Tooltip
           cursor={{ stroke: WON_LINE, strokeDasharray: '2 3' }}
           content={({ active, payload }) => {
@@ -195,7 +195,7 @@ function RevenueChart({ data }: { data: DashboardData }) {
           dataKey="won"
           name="Won"
           stroke={WON_LINE}
-          strokeWidth={2}
+          strokeWidth={2.5}
           fill="url(#won-fade)"
           dot={{ r: 4, fill: WON_LINE, stroke: '#fff', strokeWidth: 2 }}
           activeDot={{ r: 6, fill: '#fff', stroke: WON_LINE, strokeWidth: 2 }}
@@ -207,8 +207,9 @@ function RevenueChart({ data }: { data: DashboardData }) {
           dataKey="expected"
           name="Expected from open deals"
           stroke={FORECAST}
-          strokeWidth={2}
-          strokeDasharray="6 5"
+          strokeWidth={2.5}
+          strokeDasharray="5 6"
+          strokeLinecap="round"
           dot={false}
           activeDot={{ r: 5, fill: '#fff', stroke: FORECAST, strokeWidth: 2 }}
           isAnimationActive={false}

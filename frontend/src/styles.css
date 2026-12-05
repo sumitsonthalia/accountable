@@ -1273,7 +1273,10 @@ th[aria-sort] .sort-button {
   gap: 14px;
   align-items: start;
   overflow-x: auto;
+  /* Room for focus rings inside the scroll box, taken back by the margin so the
+     columns line up with the panels above, as in mockup D. */
   padding: 2px 2px 4px;
+  margin: 0 -2px;
 }
 
 .column {
@@ -1977,7 +1980,8 @@ body:has(.lifted) {
 /* The funnel: stage names | the pyramid | values, one row per layer (320px / 5). */
 .funnel {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 150px;
+  /* As in mockup D: the pyramid is about 370px wide at the top. */
+  grid-template-columns: 138px minmax(0, 1fr) 158px;
   gap: 12px;
 }
 
