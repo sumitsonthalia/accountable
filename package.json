@@ -1,13 +1,16 @@
 {
   "name": "accountable",
   "private": true,
-  "description": "Accountable: a sales CRM that runs on your own computer",
+  "description": "Accountable: a sales CRM for a small team, on the web",
   "workspaces": [
     "frontend"
   ],
   "scripts": {
     "prepare": "lefthook install",
-    "dev": "concurrently -k -n api,web -c cyan,green \"uv run uvicorn backend.app:app --host 127.0.0.1 --port 8000 --reload --reload-dir backend\" \"npm run dev -w frontend\"",
+    "dev": "concurrently -k -n api,web -c cyan,green \"uv run --env-file .env uvicorn backend.app:app --host 127.0.0.1 --port 8000 --reload --reload-dir backend\" \"npm run dev -w frontend\"",
+    "dev:local": "node scripts/dev-local.mjs",
+    "build": "npm run build -w frontend",
+    "start:local": "npm run build && uv run --env-file .env uvicorn backend.app:app --host 127.0.0.1 --port 8000",
     "seed": "uv run python -m backend.seed",
     "test": "npm run test:backend && npm run test:frontend && npm run test:e2e",
     "test:backend": "uv run pytest -m \"not speed\" --cov --cov-report=term-missing --cov-fail-under=80 && uv run pytest -m speed",

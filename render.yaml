@@ -1,0 +1,25 @@
+# Accountable on Render (R-RUN-8): one free web service. It builds the frontend, and FastAPI
+# serves the built files and the API from one address. The settings are entered in Render's
+# dashboard (sync: false), never written here.
+services:
+  - type: web
+    name: accountable
+    runtime: python
+    plan: free
+    buildCommand: >-
+      pip install uv &&
+      uv sync --frozen &&
+      npm ci &&
+      npm run build
+    startCommand: uv run uvicorn backend.app:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /api/config
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # The team's time zone, for "today", such as Europe/London.
+      - key: TZ
+        sync: false

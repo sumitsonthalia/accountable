@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from backend import db, logic, seed
 from backend.db import activities, contacts, deals, organizations
@@ -226,3 +226,91 @@ def test_command_line(tmp_path, capsys):
     with engine.connect() as conn:
         assert conn.execute(select(func.count()).select_from(deals)).scalar() == 500
     engine.dispose()
+
+
+# ---------------------------------------------------------------- people and Postgres
+
+
+def test_sample_records_have_no_one_as_who_added_them(engine):
+    seed.seed(engine)
+    with engine.connect() as conn:
+        for table in (organizations, contacts, deals, activities):
+            assert (
+                conn.execute(
+                    select(func.count()).where(
+                        or_(
+                            table.c.created_by.is_not(None),
+                            table.c.updated_by.is_not(None),
+                        )
+                    )
+                ).scalar()
+                == 0
+            )
+    assert all("created_by" not in o for o in seed.generate(today=TODAY).organizations)
+
+
+def test_the_postgres_sequences_move_past_the_highest_id():
+    from sqlalchemy.dialects import postgresql
+
+    statements = [
+        str(
+            s.compile(
+                dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+            )
+        )
+        for s in seed.sequence_resets()
+    ]
+    assert len(statements) == 4
+    for table, sql in zip(
+        ("organizations", "contacts", "deals", "activities"), statements, strict=True
+    ):
+        assert f"pg_get_serial_sequence('{table}', 'id')" in sql
+        assert f"coalesce(max({table}.id), 0) + 1" in sql
+        assert sql.startswith("SELECT setval(") and sql.endswith("false) AS setval_1")
+
+
+def test_seeding_sqlite_doesnt_touch_sequences(engine):
+    seed.seed(engine)  # would fail on SQLite if it called setval
+
+
+@pytest.mark.parametrize(
+    "url", ["postgres://u:p@host/db", "postgresql://u:p@host:5432/db"]
+)
+def test_the_command_line_refuses_postgres_without_force(monkeypatch, url, capsys):
+    monkeypatch.setenv("DATABASE_URL", url)
+    made: list = []
+    monkeypatch.setattr(db, "make_engine", lambda *a, **k: made.append(a))
+    with pytest.raises(SystemExit) as refused:
+        seed.main([])
+    assert "--force" in str(refused.value)
+    assert made == []  # never connected
+
+
+def test_the_command_line_seeds_postgres_with_force(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host/db")
+    seen: list = []
+
+    class Engine:
+        url = type(
+            "Url", (), {"render_as_string": lambda self: "postgresql://u:***@host/db"}
+        )()
+
+        def dispose(self):
+            pass
+
+    monkeypatch.setattr(db, "make_engine", lambda url: seen.append(url) or Engine())
+    monkeypatch.setattr(
+        seed, "seed", lambda engine, scale: seed.generate(scale, today=TODAY)
+    )
+    seed.main(["--force"])
+    assert seen == ["postgresql+psycopg://u:p@host/db"]
+
+
+def test_database_url_turns_postgres_urls_into_psycopg_ones(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@h/d")
+    assert db.database_url() == "postgresql+psycopg://u:p@h/d"
+    monkeypatch.setenv("DATABASE_URL", "")
+    assert db.database_url().startswith("sqlite:///")
+    assert db.normalize_url("postgresql://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
+    assert db.is_postgres(db.normalize_url("postgres://u:p@h/d"))
+    assert not db.is_postgres("sqlite:///x.db")

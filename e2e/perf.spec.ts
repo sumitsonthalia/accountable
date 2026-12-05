@@ -101,6 +101,42 @@ test('a search keystroke and a sort update the deals table within 100 ms', async
   expect(sort).toBeLessThanOrEqual(INTERACTION_BUDGET)
 })
 
+test('the search box shows its results within 300 ms of typing stopping at 10x', async ({
+  page,
+}) => {
+  await page.goto('/deals')
+  await expect(page.locator('tbody tr').first()).toBeVisible()
+  const box = page.getByRole('combobox', { name: 'Search organizations, contacts and deals' })
+
+  /** Types `query`, then times from the last key to its results on screen (R-SHELL-5, §8). */
+  async function answer(query: string) {
+    await box.fill('')
+    await box.pressSequentially(query)
+    return page.evaluate(
+      (q) =>
+        new Promise<number>((resolve) => {
+          const start = performance.now()
+          const check = () => {
+            const first = document.querySelector('.search-list .search-label')
+            if (first?.textContent?.toLowerCase().includes(q)) resolve(performance.now() - start)
+            else requestAnimationFrame(check)
+          }
+          check()
+        }),
+      query,
+    )
+  }
+
+  await answer('bea') // warm the backend's first query
+  const timings = {
+    beacon: await answer('beacon'),
+    isaac: await answer('isaac'),
+    an: await answer('an'),
+  }
+  console.log('search answers (ms)', timings)
+  for (const [query, ms] of Object.entries(timings)) expect(ms, query).toBeLessThan(300)
+})
+
 test('a card drop between two full columns updates the figures within 100 ms', async ({ page }) => {
   await page.goto('/pipeline')
   const newColumn = page.locator('[data-column="new"]')

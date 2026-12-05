@@ -37,6 +37,8 @@ import {
   type Deal,
   type Timeline,
 } from './api'
+import { getSession, resetConfig, setSession } from './auth'
+import { TEST_SESSION } from './test-setup'
 
 // ---------------------------------------------------------------- helpers
 
@@ -145,7 +147,11 @@ describe('api', () => {
     await expect(api('/meta')).resolves.toEqual({ hello: 'world' })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/meta')
-    expect(init).toEqual({ method: 'GET', headers: undefined, body: undefined })
+    expect(init).toEqual({
+      method: 'GET',
+      headers: { Authorization: 'Bearer test-access-token' },
+      body: undefined,
+    })
   })
 
   it('sends a JSON body with its content type', async () => {
@@ -154,7 +160,10 @@ describe('api', () => {
     const [, init] = fetchMock.mock.calls[0]
     expect(init).toEqual({
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer test-access-token',
+      },
       body: '{"name":"Ada"}',
     })
   })
@@ -205,6 +214,18 @@ describe('api', () => {
     const error = await api('/meta').catch((e: unknown) => e)
     expect(error).toMatchObject({ status: 502, message: "Can't reach Accountable's server." })
     expect(isServerDown(error)).toBe(true)
+  })
+
+  it('sends no Authorization header when signed out', async () => {
+    setSession(null)
+    try {
+      handler = () => json({})
+      await api('/meta').catch(() => {})
+      const [, init] = fetchMock.mock.calls[0]
+      expect(init.headers).toEqual({})
+    } finally {
+      setSession(TEST_SESSION)
+    }
   })
 
   it('only counts ApiErrors as the server being down', () => {
@@ -499,5 +520,67 @@ describe('useMoveDeal', () => {
     answers[1](json(deal(2)))
     await waitFor(() => expect(client.isMutating()).toBe(0))
     expect(onFailed).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ---------------------------------------------------------------- F-API: 401s
+
+describe('a refused session (R-AUTH-5)', () => {
+  const SUPABASE = 'https://project.supabase.test'
+  const renewed = {
+    access_token: 'renewed-access-token',
+    refresh_token: 'renewed-refresh-token',
+    expires_in: 3600,
+    expires_at: 4_102_444_800,
+    user: TEST_SESSION.user,
+  }
+
+  beforeEach(() => resetConfig())
+  afterEach(() => setSession(TEST_SESSION))
+
+  function backend(refresh: () => Response) {
+    handler = (path, init) => {
+      if (path === '/config') {
+        return json({ supabase_url: SUPABASE, supabase_publishable_key: 'pk' })
+      }
+      if (path.startsWith(`${SUPABASE}/auth/v1/token?grant_type=refresh_token`)) return refresh()
+      const auth = (init.headers as Record<string, string>).Authorization
+      return auth === 'Bearer renewed-access-token'
+        ? json({ ok: true })
+        : json({ detail: 'x' }, 401)
+    }
+  }
+
+  it('renews the session once and tries again', async () => {
+    backend(() => json(renewed))
+    await expect(api('/meta')).resolves.toEqual({ ok: true })
+    expect(calls()).toEqual([
+      'GET /api/meta',
+      'GET /api/config',
+      `POST ${SUPABASE}/auth/v1/token?grant_type=refresh_token`,
+      'GET /api/meta',
+    ])
+    const refresh = fetchMock.mock.calls[2][1]
+    expect(JSON.parse(refresh.body as string)).toEqual({ refresh_token: 'test-refresh-token' })
+    expect((refresh.headers as Record<string, string>).apikey).toBe('pk')
+    expect(getSession()?.access_token).toBe('renewed-access-token')
+  })
+
+  it('signs out when the renewed session is refused too', async () => {
+    handler = (path) =>
+      path === '/config'
+        ? json({ supabase_url: SUPABASE, supabase_publishable_key: 'pk' })
+        : path.startsWith(SUPABASE)
+          ? json(renewed)
+          : json({ detail: 'Sign in to continue' }, 401)
+    await expect(api('/meta')).rejects.toMatchObject({ status: 401 })
+    expect(calls().filter((c) => c === 'GET /api/meta')).toHaveLength(2)
+    expect(getSession()).toBeNull()
+  })
+
+  it('signs out when Supabase refuses to renew it', async () => {
+    backend(() => json({ error_code: 'refresh_token_not_found' }, 400))
+    await expect(api('/meta')).rejects.toMatchObject({ status: 401 })
+    expect(getSession()).toBeNull()
   })
 })

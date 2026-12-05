@@ -1,10 +1,11 @@
-/** F-SHELL: the app shell in main.tsx (routes, top bar, quick-find), mounted on a stubbed API. */
+/** F-SHELL: the app shell in main.tsx (sign-in gate, routes, top bar), mounted on a stubbed API. */
 
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Contact, Deal, Meta, OrganizationRow } from './api'
+import { SESSION_KEY } from './auth'
 
 // main.tsx mounts itself on import; keep hold of each root so a test can unmount it after.
 const mounted = vi.hoisted(() => [] as Root[])
@@ -21,6 +22,8 @@ vi.mock('react-dom/client', async (importOriginal) => {
 })
 
 // ---------------------------------------------------------------- the stubbed API
+
+const SUPABASE = 'https://project.supabase.test'
 
 const meta: Meta = {
   today: '2026-12-05',
@@ -93,6 +96,12 @@ const deals: Deal[] = [
 ]
 
 const routes: Record<string, unknown> = {
+  '/config': { supabase_url: SUPABASE, supabase_publishable_key: 'pk' },
+  '/search': {
+    organizations: [{ id: 1, name: 'Acme', industry: 'Retail' }],
+    contacts: [],
+    deals: [{ id: 3, name: 'Acme renewal', organization_name: 'Acme', stage: 'new' }],
+  },
   '/meta': meta,
   '/organizations': organizations,
   '/contacts': contacts,
@@ -103,15 +112,32 @@ const routes: Record<string, unknown> = {
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status })
 
+/** Supabase's sign-in: the password "right" works. */
+function supabase(path: string, init?: RequestInit): Response {
+  if (path.includes('grant_type=password')) {
+    const { password } = JSON.parse(String(init?.body)) as { password: string }
+    return password === 'right'
+      ? json({
+          access_token: 'fresh',
+          refresh_token: 'r',
+          expires_at: 4_102_444_800,
+          user: { id: 'u1', email: 'sam@acme.com', user_metadata: {} },
+        })
+      : json({ error_code: 'invalid_credentials' }, 400)
+  }
+  return new Response(null, { status: 204 })
+}
+
 /**
  * Answers from `routes`; anything else is a 404. `down` makes every request fail, and `gate`
  * holds every answer back until it resolves.
  */
 let down = false
 let gate: Promise<void> = Promise.resolve()
-const fetchMock = vi.fn(async (input: string) => {
+const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
   await gate
   if (down) throw new TypeError('Failed to fetch')
+  if (input.startsWith(SUPABASE)) return supabase(input, init)
   const path = input.replace(/^\/api/, '').split('?')[0]
   return path in routes ? json(routes[path]) : json({ detail: 'Not found' }, 404)
 })
@@ -188,8 +214,12 @@ describe('the app shell', () => {
 
   it("says the server can't be reached, and tries again on Retry", async () => {
     down = true
+    // A dropped connection is retried after a second; skip the wait, so the test stays quick.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await start('/organizations')
-    const alert = await screen.findByRole('alert', {}, { timeout: 3000 })
+    await act(() => vi.advanceTimersByTimeAsync(1_500))
+    vi.useRealTimers()
+    const alert = await screen.findByRole('alert')
     expect(within(alert).getByText("Can't reach Accountable's server")).toBeInTheDocument()
     // A dropped connection is retried once before the message shows.
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/meta')).toHaveLength(2)
@@ -219,150 +249,111 @@ describe('the app shell', () => {
   })
 })
 
-describe('quick-find', () => {
-  const box = () => screen.getByRole('combobox', { name: 'Find an organization, contact or deal' })
-
-  it('finds deals, contacts and organizations by name and opens the one picked', async () => {
-    await start('/organizations')
-    await screen.findByRole('heading', { name: 'Organizations' })
-    expect(box()).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.type(box(), 'acme')
-    const list = await screen.findByRole('listbox')
-    await within(list).findByText('Acme renewal')
-    expect(box()).toHaveAttribute('aria-expanded', 'true')
-    expect(within(list).getByText('Deals')).toBeInTheDocument()
-    expect(within(list).getByText('Organizations')).toBeInTheDocument()
-    expect(within(list).queryByText('Contacts')).not.toBeInTheDocument()
-    expect(within(list).getByText('Retail')).toBeInTheDocument()
-
-    await userEvent.click(within(list).getByText('Acme renewal'))
-    expect(window.location.pathname).toBe('/deals/3')
-    expect(await screen.findByRole('heading', { name: 'Acme renewal' })).toBeInTheDocument()
-    expect(box()).toHaveValue('')
-    expect(box()).not.toHaveFocus()
-  })
-
-  it('matches contacts too, and says when nothing matches', async () => {
-    await start('/organizations')
-    await screen.findByRole('heading', { name: 'Organizations' })
-    await userEvent.type(box(), 'lovelace')
-    const list = await screen.findByRole('listbox')
-    expect(await within(list).findByText('Ada Lovelace')).toBeInTheDocument()
-    expect(within(list).getByText('Contacts')).toBeInTheDocument()
-    await userEvent.clear(box())
-    await userEvent.type(box(), 'zzz')
-    expect(await within(list).findByText('Nothing called "zzz"')).toBeInTheDocument()
-  })
-
-  it('"/" puts the cursor in the search box, except while typing in a field', async () => {
-    await start('/organizations')
-    await screen.findByRole('heading', { name: 'Organizations' })
-    await userEvent.keyboard('/')
-    expect(box()).toHaveFocus()
-    expect(box()).toHaveValue('')
-
-    await userEvent.type(box(), 'ac')
-    await userEvent.keyboard('{Escape}')
-    expect(box()).toHaveValue('')
-    expect(box()).not.toHaveFocus()
-
-    await userEvent.keyboard('{Control>}/{/Control}')
-    expect(box()).not.toHaveFocus()
-
-    await userEvent.click(screen.getByRole('button', { name: 'New deal' }))
-    const dialog = await screen.findByRole('dialog', { name: 'New deal' })
-    const field = within(dialog).getAllByRole('textbox')[0]
-    await userEvent.click(field)
-    await userEvent.keyboard('/')
-    expect(field).toHaveFocus()
-    expect(field).toHaveValue('/')
-    // The open dialog hides the rest of the page from assistive tech.
-    expect(
-      screen.getByRole('combobox', { name: 'Find an organization, contact or deal', hidden: true }),
-    ).not.toHaveFocus()
-  })
-})
-
-describe('the dark mode toggle', () => {
-  const html = document.documentElement
-  const toggle = (name: string) => screen.getByRole('button', { name })
-
-  it('sits in the top bar between quick-find and "New deal", and starts light', async () => {
+describe('the top bar', () => {
+  it('has the search box, "New deal" and the initials button, in that order, and no toggle', async () => {
     await start('/organizations')
     await screen.findByRole('heading', { name: 'Organizations' })
     const bar = screen.getByRole('banner')
-    const buttons = within(bar).getAllByRole('button')
-    const find = within(bar).getByRole('combobox', {
-      name: 'Find an organization, contact or deal',
+    const search = within(bar).getByRole('combobox', {
+      name: 'Search organizations, contacts and deals',
     })
-    const button = within(bar).getByRole('button', { name: 'Switch to dark mode' })
-    expect(find.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(buttons.indexOf(button)).toBe(
-      buttons.indexOf(within(bar).getByRole('button', { name: 'New deal' })) - 1,
+    const add = within(bar).getByRole('button', { name: 'New deal' })
+    const menu = within(bar).getByRole('button', { name: 'Account menu, Dana Lee' })
+    expect(menu).toHaveTextContent('DL')
+    expect(search.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(add.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(bar).queryByRole('button', { name: /Switch to/ })).not.toBeInTheDocument()
+  })
+
+  it('searches in the backend and opens the record picked', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    await userEvent.type(
+      screen.getByRole('combobox', { name: 'Search organizations, contacts and deals' }),
+      'acme',
     )
-    expect(html).not.toHaveAttribute('data-theme', 'dark')
-  })
-
-  it('switches the whole app to dark and back with a click, showing a sun then a moon', async () => {
-    await start('/organizations')
-    await screen.findByRole('heading', { name: 'Organizations' })
-    expect(toggle('Switch to dark mode').querySelector('.lucide-moon')).toBeInTheDocument()
-    const requests = fetchMock.mock.calls.length
-
-    await userEvent.click(toggle('Switch to dark mode'))
-    expect(html).toHaveAttribute('data-theme', 'dark')
-    expect(localStorage.getItem('accountable-theme')).toBe('dark')
-    expect(toggle('Switch to light mode').querySelector('.lucide-sun')).toBeInTheDocument()
-    // Nothing reloaded and no data changed: the same page, and no request at all.
-    expect(screen.getByRole('heading', { name: 'Organizations' })).toBeInTheDocument()
-    expect(fetchMock.mock.calls.length).toBe(requests)
-
-    await userEvent.click(toggle('Switch to light mode'))
-    expect(html).toHaveAttribute('data-theme', 'light')
-    expect(localStorage.getItem('accountable-theme')).toBe('light')
-    expect(toggle('Switch to dark mode')).toBeInTheDocument()
-  })
-
-  it('switches with Enter and with Space', async () => {
-    await start('/organizations')
-    await screen.findByRole('heading', { name: 'Organizations' })
-    act(() => toggle('Switch to dark mode').focus())
-    await userEvent.keyboard('{Enter}')
-    expect(html).toHaveAttribute('data-theme', 'dark')
-    expect(toggle('Switch to light mode')).toHaveFocus()
-    await userEvent.keyboard(' ')
-    expect(html).toHaveAttribute('data-theme', 'light')
-    expect(toggle('Switch to dark mode')).toHaveFocus()
-  })
-
-  it('has a tooltip with the same words as its name', async () => {
-    await start('/organizations')
-    await screen.findByRole('heading', { name: 'Organizations' })
-    await userEvent.hover(toggle('Switch to dark mode'))
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Switch to dark mode')
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/search?q=acme'),
+    )
+    const list = await screen.findByRole('listbox')
+    await userEvent.click(await within(list).findByText('Acme renewal'))
+    expect(window.location.pathname).toBe('/deals/3')
   })
 
   it('starts dark when dark was chosen before', async () => {
     localStorage.setItem('accountable-theme', 'dark')
     await start('/organizations')
     await screen.findByRole('heading', { name: 'Organizations' })
-    expect(html).toHaveAttribute('data-theme', 'dark')
-    expect(toggle('Switch to light mode')).toBeInTheDocument()
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+  })
+})
+
+describe('signing in and out (R-AUTH-2, R-AUTH-6)', () => {
+  const signOutFirst = () => localStorage.removeItem(SESSION_KEY)
+
+  it.each(['/', '/deals', '/deals/3', '/organizations/1', '/nowhere'])(
+    'shows the sign-in screen at %s while signed out, and asks for no data',
+    async (url) => {
+      signOutFirst()
+      await start(url)
+      expect(await screen.findByRole('heading', { name: 'Sign in to Accountable' })).toBeVisible()
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(window.location.pathname).toBe(url)
+    },
+  )
+
+  it('opens the page that was asked for after signing in', async () => {
+    signOutFirst()
+    await start('/deals/3')
+    await userEvent.type(await screen.findByLabelText('Email'), 'sam@acme.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'right')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Acme renewal' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/deals/3')
+    expect(screen.getByRole('button', { name: 'Account menu, sam@acme.com' })).toHaveTextContent(
+      'S',
+    )
   })
 
-  it('keeps an open form, and what was typed in it, when the mode changes', async () => {
+  it('says when the password is wrong, and stays on the sign-in screen', async () => {
+    signOutFirst()
+    await start('/')
+    await userEvent.type(await screen.findByLabelText('Email'), 'sam@acme.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Email or password is wrong')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveValue('sam@acme.com')
+  })
+
+  it('signs out from the menu, forgetting the data it loaded', async () => {
     await start('/organizations')
     await screen.findByRole('heading', { name: 'Organizations' })
-    await userEvent.click(screen.getByRole('button', { name: 'New deal' }))
-    const dialog = await screen.findByRole('dialog', { name: 'New deal' })
-    const name = within(dialog).getAllByRole('textbox')[0]
-    await userEvent.type(name, 'Typed before the switch')
-    // The open panel covers the toggle (and hides it from screen readers), so switch the way
-    // its click does.
-    act(() => screen.getByRole('button', { name: 'Switch to dark mode', hidden: true }).click())
-    expect(html).toHaveAttribute('data-theme', 'dark')
-    expect(screen.getByRole('dialog', { name: 'New deal' })).toBe(dialog)
-    expect(name).toHaveValue('Typed before the switch')
-    expect(name).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu, Dana Lee' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in to Accountable' })).toBeVisible()
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    expect(fetchMock.mock.calls.some(([url]) => url === `${SUPABASE}/auth/v1/logout`)).toBe(true)
+
+    // Signing in again loads the data afresh: nothing was kept.
+    const before = fetchMock.mock.calls.filter(([url]) => url === '/api/organizations').length
+    await userEvent.type(screen.getByLabelText('Email'), 'sam@acme.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'right')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('heading', { name: 'Organizations' })
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/organizations').length).toBe(
+      before + 1,
+    )
+  })
+
+  it('signs out when another tab does', async () => {
+    await start('/organizations')
+    await screen.findByRole('heading', { name: 'Organizations' })
+    localStorage.removeItem(SESSION_KEY)
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY, newValue: null }))
+    })
+    expect(await screen.findByRole('heading', { name: 'Sign in to Accountable' })).toBeVisible()
   })
 })

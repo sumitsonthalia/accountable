@@ -9,7 +9,11 @@ import {
   type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query'
+import { getAccessToken, refreshSession, setSession } from './auth'
 import { shareBoard } from './lib'
+import type { Person } from './people'
+
+export type { Person } from './people'
 
 // ---------------------------------------------------------------- types
 
@@ -35,7 +39,14 @@ export interface Meta {
   kinds: { key: Exclude<Kind, 'stage_change'>; name: string }[]
 }
 
-export interface Organization {
+/** Who added a record and who last changed it (R-AUTH-8): null means System. Each record's own
+ * GET carries them, as does every activity; the lists leave them out. */
+export interface People {
+  created_by?: Person | null
+  updated_by?: Person | null
+}
+
+export interface Organization extends People {
   id: number
   name: string
   website: string | null
@@ -49,7 +60,7 @@ export interface OrganizationRow extends Organization {
   open_value: number
 }
 
-export interface Contact {
+export interface Contact extends People {
   id: number
   name: string
   email: string | null
@@ -60,7 +71,7 @@ export interface Contact {
   status: Status
 }
 
-export interface Deal {
+export interface Deal extends People {
   id: number
   name: string
   organization_id: number | null
@@ -77,7 +88,7 @@ export interface Deal {
   expected_revenue: number
 }
 
-export interface Activity {
+export interface Activity extends People {
   id: number
   kind: Kind
   description: string
@@ -173,20 +184,35 @@ export function isServerDown(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500)
 }
 
+async function send(path: string, method: string, body: unknown): Promise<Response> {
+  const token = getAccessToken()
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+  try {
+    return await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, "Can't reach Accountable's server.")
+  }
+}
+
+/**
+ * Calls the backend with the session's access token. On a 401 it renews the session once and
+ * tries again; if that's refused too, it signs out (R-AUTH-5), which shows the sign-in screen.
+ */
 export async function api<T>(
   path: string,
   options: { method?: string; body?: unknown } = {},
 ): Promise<T> {
   const { method = 'GET', body } = options
-  let response: Response
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, "Can't reach Accountable's server.")
+  let response = await send(path, method, body)
+  if (response.status === 401) {
+    if (await refreshSession()) response = await send(path, method, body)
+    if (response.status === 401) setSession(null)
   }
   const text = await response.text()
   let data: unknown = null

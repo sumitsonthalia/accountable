@@ -120,6 +120,7 @@ function followUp(overrides: Partial<Activity> & { id: number; description: stri
 }
 
 const ana: ContactDetail = {
+  created_by: { id: 'u2', name: 'sam@acme.com', email: 'sam@acme.com' },
   ...contacts[0],
   deals: [deal],
   follow_ups: [
@@ -414,6 +415,10 @@ describe('contact page', () => {
       'mailto:ana@acme.com',
     )
     expect(within(head).getByText('555-0100')).toBeInTheDocument()
+    // A person with no display name shows their email once.
+    expect(within(head).getByText('Added by').nextElementSibling).toHaveTextContent(
+      /^sam@acme\.com$/,
+    )
 
     const deals = screen.getByRole('region', { name: /^Deals/ })
     expect(within(deals).getByText('1')).toBeInTheDocument()

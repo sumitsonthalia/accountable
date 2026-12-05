@@ -8,6 +8,7 @@ import { useContact, useContacts, useMeta, useSetDone, type Activity, type Conta
 import { DealList } from './Deals'
 import { ContactFormPanel, DeleteRecordDialog, TimelinePanel, type DeleteTarget } from './forms'
 import { cx, formatDate, isOverdue, overdueText } from './lib'
+import { personLabel } from './people'
 import { Checkbox } from './fields'
 import { DataTable, FilterChips, RowActions, useUrlChoice } from './table'
 import {
@@ -259,6 +260,9 @@ export function ContactPage({ id }: { id: number }) {
               ) : (
                 <span className="muted">None</span>
               )}
+            </Fact>
+            <Fact label="Added by">
+              <span className="added-by">{personLabel(contact.created_by)}</span>
             </Fact>
           </dl>
         </div>

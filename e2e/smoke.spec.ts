@@ -1,4 +1,4 @@
-/** E-SMOKE: the app opens, every section opens, and the address bar, quick-find and "New deal" work. */
+/** E-SMOKE: the app opens, every section opens, and the address bar, search and "New deal" work. */
 
 import { apiCreate, apiGet, expect, test, unique } from './fixtures'
 
@@ -65,12 +65,12 @@ test('an unknown address shows "Page not found"', async ({ page }) => {
   await expect(page).toHaveURL('/')
 })
 
-test('quick-find opens a record, and "/" puts the cursor in it', async ({ page, request }) => {
+test('the search box opens a record, and "/" puts the cursor in it', async ({ page, request }) => {
   const [organization] = await apiGet<{ id: number; name: string }[]>(request, '/api/organizations')
   await page.goto('/deals')
   await expect(page.locator('tbody tr').first()).toBeVisible()
   await page.keyboard.press('/')
-  const box = page.getByRole('combobox', { name: 'Find an organization, contact or deal' })
+  const box = page.getByRole('combobox', { name: 'Search organizations, contacts and deals' })
   await expect(box).toBeFocused()
   await box.fill(organization.name)
   await page

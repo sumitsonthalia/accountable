@@ -9,15 +9,51 @@ import {
 // Every test fails on a console error or warning, or an uncaught page error.
 // A test that expects one (a 404 for a deleted record, a forced failed save) lists it in
 // `allowedConsole`.
+//
+// Pages start signed in as Dana Lee (auth.setup.ts saved the browser's storage); `signedOut`
+// starts them signed out. `request`, for setting up records through the API, sends Dana's token.
+
+/** The made-up teammates the stand-in sign-in service knows, for this run only. */
+export const DANA = { email: 'dana@example.com', name: 'Dana Lee' }
+export const SAM = { email: 'sam@example.com' }
+export const PASSWORD = process.env.ACCOUNTABLE_E2E_PASSWORD!
+const AUTH_URL = process.env.ACCOUNTABLE_E2E_AUTH_URL!
+
+/** Signs in to the stand-in sign-in service, as the browser would, and returns the session. */
+export async function signInByApi(email: string = DANA.email) {
+  const response = await fetch(`${AUTH_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: 'none', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: PASSWORD }),
+  })
+  expect(response.ok, `sign in as ${email}`).toBeTruthy()
+  return (await response.json()) as { access_token: string; refresh_token: string }
+}
 
 type Fixtures = {
   allowedConsole: RegExp[]
   realFonts: boolean
+  signedOut: boolean
 }
 
-export const test = base.extend<Fixtures>({
+type WorkerFixtures = { accessToken: string }
+
+export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedConsole: [[], { option: true }],
   realFonts: [false, { option: true }],
+  signedOut: [false, { option: true }],
+  accessToken: [async ({}, use) => use((await signInByApi()).access_token), { scope: 'worker' }],
+  storageState: async ({ signedOut, storageState }, use) => {
+    await use(signedOut ? { cookies: [], origins: [] } : storageState)
+  },
+  request: async ({ playwright, baseURL, accessToken }, use) => {
+    const request = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { Authorization: `Bearer ${accessToken}` },
+    })
+    await use(request)
+    await request.dispose()
+  },
   page: async ({ page, allowedConsole, realFonts }, use) => {
     const problems: string[] = []
     if (!realFonts) {

@@ -18,6 +18,7 @@ import {
 } from './api'
 import { DealFormPanel, DeleteRecordDialog, TimelinePanel, type DeleteTarget } from './forms'
 import { STAGE_NAMES, STAGES, cx, expectedRevenue, formatDate, formatMoney, isOpen } from './lib'
+import { personLabel } from './people'
 import { DataTable, FilterChips, RowActions, useUrlChoice } from './table'
 import {
   EmptyState,
@@ -394,6 +395,9 @@ export function DealPage({ id }: { id: number }) {
               ) : (
                 <span className="muted">None</span>
               )}
+            </Fact>
+            <Fact label="Added by">
+              <span className="added-by">{personLabel(deal.created_by)}</span>
             </Fact>
           </dl>
           <StageControl deal={deal} />

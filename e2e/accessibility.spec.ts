@@ -1,5 +1,6 @@
 /**
- * E-A11Y: axe on every screen, the side panel and the delete dialog, in light and dark mode; a
+ * E-A11Y: axe on every screen, the sign-in screen, the search results, the user menu, the side
+ * panel and the delete dialog, in light and dark mode; a
  * deal added, edited, moved, given an activity and deleted with the keyboard alone; focus kept
  * inside dialogs and returned when they close; a visible focus ring on everything Tab reaches.
  */
@@ -129,17 +130,23 @@ for (const mode of ['light', 'dark'] as const) {
         await axe(page, what)
       }
 
-      // Quick-find with results showing.
+      // The search box with results showing.
       await page.goto('/deals')
       await settled(page)
       await page
-        .getByRole('combobox', { name: 'Find an organization, contact or deal' })
+        .getByRole('combobox', { name: 'Search organizations, contacts and deals' })
         .fill(deal.name.slice(0, 4))
-      await expect(page.locator('.quickfind-item').first()).toBeVisible()
-      await axe(page, 'quick-find results')
+      await expect(page.locator('.search-item').first()).toBeVisible()
+      await axe(page, 'search results')
+      await page.keyboard.press('Escape')
+
+      // The user menu, open.
+      await page.getByRole('button', { name: 'Account menu, Dana Lee' }).click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await axe(page, 'the user menu')
+      await page.keyboard.press('Escape')
 
       // A table with no matches.
-      await page.keyboard.press('Escape')
       await page.getByRole('searchbox', { name: 'Search deals' }).fill('nothing matches this')
       await expect(page.getByText(/No deals match/)).toBeVisible()
       await axe(page, 'a table with no matches')
@@ -206,9 +213,31 @@ for (const mode of ['light', 'dark'] as const) {
   })
 }
 
-// ---------------------------------------------------------------- the dark mode toggle
+// ---------------------------------------------------------------- the sign-in screen
 
-test('the dark mode toggle shows its focus ring in both modes', async ({ page }) => {
+for (const mode of ['light', 'dark'] as const) {
+  test.describe(`signed out, ${mode} mode`, () => {
+    // The wrong password's refusal from the sign-in service.
+    test.use({ signedOut: true, allowedConsole: [/status of 400/] })
+
+    test(`axe finds no problems on the sign-in screen, in ${mode} mode`, async ({ page }) => {
+      await page.addInitScript((theme) => localStorage.setItem('accountable-theme', theme), mode)
+      await page.goto('/deals')
+      await expect(page.getByRole('heading', { name: 'Sign in to Accountable' })).toBeVisible()
+      await expect(page.getByLabel('Email')).toBeFocused()
+      await axe(page, 'the sign-in screen')
+      await page.getByLabel('Email').fill('nobody@example.com')
+      await page.getByLabel('Password').fill('wrong')
+      await page.getByRole('button', { name: 'Sign in' }).click()
+      await expect(page.getByRole('alert')).toHaveText('Email or password is wrong')
+      await axe(page, 'the sign-in screen with its error')
+    })
+  })
+}
+
+// ---------------------------------------------------------------- the user menu
+
+test('the initials button and the menu show their focus ring in both modes', async ({ page }) => {
   await page.goto('/deals')
   await settled(page)
   const ring = (target: Locator) =>
@@ -216,15 +245,16 @@ test('the dark mode toggle shows its focus ring in both modes', async ({ page })
       const s = getComputedStyle(el)
       return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`
     })
-  await page.getByRole('combobox', { name: 'Find an organization, contact or deal' }).focus()
+  const button = page.getByRole('button', { name: 'Account menu, Dana Lee' })
+  await page.getByRole('banner').getByRole('button', { name: 'New deal' }).focus()
   await page.keyboard.press('Tab')
-  const toDark = page.getByRole('button', { name: 'Switch to dark mode' })
-  await expect(toDark).toBeFocused()
-  expect(await ring(toDark)).toBe('solid 2px rgb(17, 138, 178)')
+  await expect(button).toBeFocused()
+  expect(await ring(button)).toBe('solid 2px rgb(17, 138, 178)')
   await page.keyboard.press('Enter')
-  const toLight = page.getByRole('button', { name: 'Switch to light mode' })
-  await expect(toLight).toBeFocused()
-  expect(await ring(toLight)).toBe('solid 2px rgb(76, 181, 217)')
+  await page.getByRole('menuitemradio', { name: 'Dark' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(button).toBeFocused()
+  expect(await ring(button)).toBe('solid 2px rgb(76, 181, 217)')
 })
 
 // ---------------------------------------------------------------- the keyboard alone

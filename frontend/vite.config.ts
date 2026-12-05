@@ -16,6 +16,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // F-SPEED: every unit test runs in under a second here. CI's machines are slower.
+    testTimeout: process.env.CI ? 5_000 : 1_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

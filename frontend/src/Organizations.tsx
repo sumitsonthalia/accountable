@@ -20,6 +20,7 @@ import {
   type DeleteTarget,
 } from './forms'
 import { formatMoney } from './lib'
+import { personLabel } from './people'
 import { DataTable, RowActions } from './table'
 import {
   EmptyState,
@@ -197,6 +198,9 @@ export function OrganizationPage({ id }: { id: number }) {
               ) : (
                 <span className="muted">None</span>
               )}
+            </Fact>
+            <Fact label="Added by">
+              <span className="added-by">{personLabel(organization.created_by)}</span>
             </Fact>
           </dl>
           {organization.notes && <p className="record-notes">{organization.notes}</p>}

@@ -1,0 +1,17 @@
+# Spec: Accounts and sign-in
+
+Part of the spec for Accountable. Read [`docs/spec.md`](../spec.md) first: it has the overview, the index of these area files and what's not included. Section numbers (§) and requirement IDs are the same across the whole spec, so a reference like §4 or R-RUN-7 may point to another area file; the index in `docs/spec.md` says which.
+
+Each requirement has an ID so plans and tests can refer to it.
+
+### 2.9 Accounts and sign-in
+
+- **R-AUTH-1 Signing in.** Everyone signs in with an email and a password, through Supabase Auth. People are added, and their passwords set, in Supabase's dashboard: the app has no sign-up page, no password reset and no other way to sign in. The browser holds only Supabase's publishable key, which it gets from `GET /api/config`, never a secret.
+- **R-AUTH-2 The sign-in screen.** Signed out, every URL shows the sign-in screen in place of the page, with no top bar: the Accountable wordmark, "Sign in to Accountable", an Email field, a Password field and a "Sign in" button. Both fields are required, and the cursor starts in Email. After signing in, the page that was asked for opens, at the same URL. A refused sign-in says "Email or password is wrong" and keeps the email typed. If Supabase can't be reached, it says "Can't reach the sign-in service. Check your internet connection." The screen has no sign-up or reset link.
+- **R-AUTH-3 Staying signed in.** The session is kept in the browser (localStorage, key `accountable-session`), so a refresh or a new tab stays signed in. It's renewed a minute before it expires, without the user noticing. Signing in or out in one tab does the same in the others.
+- **R-AUTH-4 The backend checks every request.** Every route under `/api`, except `GET /api/config`, needs a valid Supabase access token in an `Authorization: Bearer` header, and answers 401 without one. The backend checks the token's signature against Supabase's public keys, its expiry, its issuer and its audience. The person making the request is taken from the token, never from the request's body or another header.
+- **R-AUTH-5 When a session ends.** If the backend answers 401, the app renews the session once and tries again. If that fails, it signs out and shows the sign-in screen, keeping the URL.
+- **R-AUTH-6 Signing out.** "Sign out" in the user menu (R-SHELL-9) ends the session with Supabase, clears the session and every loaded record from the browser, and shows the sign-in screen. It clears the browser's copy even if Supabase can't be reached. After signing out, Back shows the sign-in screen, not the data.
+- **R-AUTH-7 A person's name.** A person's name is the display name set on their user in Supabase's dashboard, or their email when there's none. The user menu's initials come from it: the first letters of the first two words ("Dana Lee" is "DL"), or the first letter of the email when the name is the email.
+- **R-AUTH-8 Who added it.** Each organization, contact, deal and activity records who added it and who last changed it. A record or timeline entry shows who added it as their name with their email in brackets, "Dana Lee (dana@acme.com)"; when the name is the email, it shows the email once. Records nobody signed in added, such as the sample data, show "System". The name shown is the person's latest: it's updated each time they change something.
+- **R-AUTH-9 Everyone can do everything.** There are no roles or permissions. Everyone signed in sees and changes the same organizations, contacts, deals and activities.

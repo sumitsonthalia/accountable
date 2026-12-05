@@ -1,6 +1,6 @@
 """B-LOGIC: the business rules, positions, stage changes, dates and database constraints."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import insert, select, text
@@ -383,3 +383,267 @@ def test_follow_up_window_is_a_week(conn):
     assert date(2026, 12, 5) + timedelta(days=logic.FOLLOW_UP_DAYS) == date(
         2026, 12, 12
     )
+
+
+# ---------------------------------------------------------------- B-PEOPLE
+
+DANA = {"id": "user-dana", "email": "dana@acme.com", "name": "Dana Lee"}
+SAM = {"id": "user-sam", "email": "sam@acme.com", "name": "sam@acme.com"}
+PERSON_DANA = {"id": "user-dana", "name": "Dana Lee", "email": "dana@acme.com"}
+PERSON_SAM = {"id": "user-sam", "name": "sam@acme.com", "email": "sam@acme.com"}
+
+
+def test_creating_sets_who_added_it_and_updating_only_who_changed_it(conn):
+    org = logic.create_organization(conn, {"name": "Acme"}, DANA)
+    contact = logic.create_contact(conn, {"name": "Lee"}, DANA)
+    deal = logic.create_deal(conn, {"name": "Deal", "stage": "new", "value": 1}, DANA)
+    act = logic.create_activity(
+        conn,
+        {
+            "kind": "note",
+            "description": "Hi",
+            "occurred_at": datetime(2026, 12, 1, 10, 0),
+            "contact_id": contact["id"],
+        },
+        DANA,
+    )
+    for record in (org, contact, deal, act):
+        assert record["created_by"] == PERSON_DANA
+        assert record["updated_by"] == PERSON_DANA
+
+    org = logic.update_organization(conn, org["id"], {"name": "Acme 2"}, SAM)
+    contact = logic.update_contact(conn, contact["id"], {"name": "Lee 2"}, SAM)
+    deal = logic.update_deal(
+        conn, deal["id"], {"name": "Deal 2", "stage": "new", "value": 2}, SAM
+    )
+    act = logic.update_activity(
+        conn,
+        act["id"],
+        {
+            "kind": "note",
+            "description": "Hello",
+            "occurred_at": datetime(2026, 12, 1, 10, 0),
+            "contact_id": contact["id"],
+        },
+        SAM,
+    )
+    for record in (org, contact, deal, act):
+        assert record["created_by"] == PERSON_DANA
+        assert record["updated_by"] == PERSON_SAM
+
+
+def test_done_and_moving_record_who_changed_it(conn):
+    deal = logic.create_deal(conn, {"name": "D", "stage": "new", "value": 1}, DANA)
+    act = logic.create_activity(
+        conn,
+        {
+            "kind": "call",
+            "description": "Call",
+            "occurred_at": datetime(2026, 12, 1, 10, 0),
+            "follow_up_date": date(2026, 12, 9),
+            "deal_id": deal["id"],
+        },
+        DANA,
+    )
+    assert logic.set_done(conn, act["id"], True, SAM)["updated_by"] == PERSON_SAM
+    moved = logic.move_deal(conn, deal["id"], "proposal", None, None, SAM)
+    assert moved["created_by"] == PERSON_DANA
+    assert moved["updated_by"] == PERSON_SAM
+
+
+def test_a_change_of_stage_is_written_as_the_mover(conn):
+    deal = logic.create_deal(conn, {"name": "D", "stage": "new", "value": 1}, DANA)
+    logic.move_deal(conn, deal["id"], "qualified", None, None, SAM)
+    logic.update_deal(conn, deal["id"], {"name": "D", "stage": "won", "value": 1}, DANA)
+    items = logic.timeline(conn, "deal", deal["id"])["items"]
+    assert [(i["description"], i["created_by"]) for i in items] == [
+        ("Moved from Qualified to Won", PERSON_DANA),
+        ("Moved from New to Qualified", PERSON_SAM),
+    ]
+
+
+def test_the_users_row_keeps_the_latest_name_and_email(conn):
+    logic.create_organization(conn, {"name": "A"}, DANA)
+    renamed = {**DANA, "name": "Dana Lee-Smith", "email": "dana@new.com"}
+    org = logic.create_organization(conn, {"name": "B"}, renamed)
+    rows = conn.execute(select(db.users)).all()
+    assert [(r.id, r.name, r.email) for r in rows] == [
+        ("user-dana", "Dana Lee-Smith", "dana@new.com")
+    ]
+    assert org["created_by"]["name"] == "Dana Lee-Smith"
+
+
+def test_records_no_one_added_show_none(conn):
+    org = logic.create_organization(conn, {"name": "Sample"})
+    assert org["created_by"] is None and org["updated_by"] is None
+    deal = make_deal(conn)
+    assert logic.get_deal(conn, deal["id"])["created_by"] is None
+
+
+def test_lists_leave_people_out_so_they_stay_small(conn):
+    org = logic.create_organization(conn, {"name": "Acme"}, DANA)
+    logic.create_contact(conn, {"name": "Lee", "organization_id": org["id"]}, DANA)
+    logic.create_deal(
+        conn,
+        {"name": "D", "stage": "new", "value": 1, "organization_id": org["id"]},
+        DANA,
+    )
+    lists = [
+        *logic.list_organizations(conn),
+        *logic.list_contacts(conn),
+        *logic.list_deals(conn),
+        *logic.get_organization(conn, org["id"])["contacts"],
+        *logic.get_organization(conn, org["id"])["deals"],
+        *[d for c in logic.pipeline(conn)["columns"] for d in c["deals"]],
+    ]
+    assert lists and all(
+        "created_by" not in row and "updated_by" not in row for row in lists
+    )
+
+
+def test_deleting_marks_the_unlinked_records_as_changed(conn):
+    org = logic.create_organization(conn, {"name": "Acme"}, DANA)
+    contact = logic.create_contact(
+        conn, {"name": "Lee", "organization_id": org["id"]}, DANA
+    )
+    logic.delete_record(conn, "organization", org["id"], SAM)
+    after = logic.get_contact(conn, contact["id"])
+    assert after["organization_id"] is None
+    assert after["updated_by"] == PERSON_SAM
+
+
+def test_a_very_long_name_is_cut_to_fit(conn):
+    long = {**DANA, "name": "x" * 1000}
+    org = logic.create_organization(conn, {"name": "A"}, long)
+    assert len(org["created_by"]["name"]) == db.USER_TEXT_LENGTH
+
+
+# ---------------------------------------------------------------- B-SEARCH
+
+
+@pytest.fixture
+def searchable(conn):
+    acme = logic.create_organization(conn, {"name": "Acme Corp", "industry": "Retail"})
+    logic.create_organization(conn, {"name": "Big Acme"})
+    logic.create_organization(conn, {"name": "Zenith"})
+    logic.create_contact(conn, {"name": "Dana Acmeson", "organization_id": acme["id"]})
+    logic.create_deal(
+        conn,
+        {
+            "name": "Acme renewal",
+            "stage": "proposal",
+            "value": 1,
+            "organization_id": acme["id"],
+        },
+    )
+    return conn
+
+
+@pytest.mark.parametrize("q", ["ACM", "acm", "cMe", "  acme  "])
+def test_search_finds_each_kind_by_part_of_a_name_in_any_case(searchable, q):
+    found = logic.search(searchable, q)
+    assert [o["name"] for o in found["organizations"]] == ["Acme Corp", "Big Acme"]
+    assert found["contacts"] == [
+        {"id": 1, "name": "Dana Acmeson", "organization_name": "Acme Corp"}
+    ]
+    assert found["deals"] == [
+        {
+            "id": 1,
+            "name": "Acme renewal",
+            "organization_name": "Acme Corp",
+            "stage": "proposal",
+        }
+    ]
+    assert found["organizations"][0]["industry"] == "Retail"
+
+
+def test_names_that_start_with_the_query_come_first(conn):
+    for name in ("Big Acme", "Acme Zed", "Another Acme", "acme alpha"):
+        logic.create_organization(conn, {"name": name})
+    names = [o["name"] for o in logic.search(conn, "acme")["organizations"]]
+    assert names == ["acme alpha", "Acme Zed", "Another Acme", "Big Acme"]
+
+
+def test_accented_names_match_in_any_case_as_on_postgres(conn):
+    logic.create_organization(conn, {"name": "Émile Café"})
+    assert [o["name"] for o in logic.search(conn, "émile")["organizations"]] == [
+        "Émile Café"
+    ]
+    assert [o["name"] for o in logic.search(conn, "CAFÉ")["organizations"]] == [
+        "Émile Café"
+    ]
+
+
+def test_at_most_8_of_each_come_back(conn):
+    for n in range(12):
+        logic.create_organization(conn, {"name": f"Acme {n:02}"})
+    assert len(logic.search(conn, "acme")["organizations"]) == 8
+
+
+def test_percent_and_underscore_match_only_themselves(conn):
+    for name in ("100% Growth", "1000 Growth", "a_b", "axb", "back\\slash"):
+        logic.create_organization(conn, {"name": name})
+    assert [o["name"] for o in logic.search(conn, "0%")["organizations"]] == [
+        "100% Growth"
+    ]
+    assert [o["name"] for o in logic.search(conn, "a_")["organizations"]] == ["a_b"]
+    assert [o["name"] for o in logic.search(conn, "k\\s")["organizations"]] == [
+        "back\\slash"
+    ]
+
+
+@pytest.mark.parametrize("q", ["", "   ", None])
+def test_an_empty_query_gives_empty_lists(searchable, q):
+    assert logic.search(searchable, q) == {
+        "organizations": [],
+        "contacts": [],
+        "deals": [],
+    }
+
+
+def test_a_long_query_is_cut_to_100_characters(conn):
+    logic.create_organization(conn, {"name": "a" * 100})
+    assert len(logic.search(conn, "a" * 101)["organizations"]) == 1
+    assert logic.search(conn, "a" * 100 + "b")["organizations"] != []
+
+
+# ---------------------------------------------------------------- B-MONTHS
+
+
+def test_won_and_lost_by_month_match_the_deals(engine, monkeypatch):
+    from backend import seed
+
+    data = seed.seed(engine)
+    today = db.today()
+    with engine.connect() as conn:
+        dash = logic.dashboard(conn)
+    expected: dict[str, dict[str, int]] = {}
+    for deal in data.deals:
+        if deal["stage"] not in ("won", "lost"):
+            continue
+        key = deal["close_date"].strftime("%Y-%m")
+        month = expected.setdefault(
+            key, {"won_value": 0, "won_count": 0, "lost_count": 0}
+        )
+        if deal["stage"] == "won":
+            month["won_value"] += deal["value"]
+            month["won_count"] += 1
+        else:
+            month["lost_count"] += 1
+    assert len(dash["monthly"]) == 12
+    assert dash["monthly"][-1]["month"] == today.strftime("%Y-%m")
+    for month in dash["monthly"]:
+        wanted = expected.get(
+            month["month"], {"won_value": 0, "won_count": 0, "lost_count": 0}
+        )
+        assert {k: month[k] for k in wanted} == wanted, month["month"]
+    forecast_months = [f["month"] for f in dash["forecast"]]
+    for point in dash["forecast"]:
+        wanted_total = sum(
+            d["value"] * d["probability"] / 100
+            for d in data.deals
+            if d["stage"] in logic.OPEN_STAGES
+            and d["close_date"].strftime("%Y-%m") == point["month"]
+        )
+        assert point["expected"] == pytest.approx(wanted_total)
+    assert len(forecast_months) == 3

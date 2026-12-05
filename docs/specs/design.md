@@ -57,12 +57,12 @@ Fonts load from Google Fonts (R-RUN-2), with `display=swap` so text shows at onc
 - Panels, cards and the side panel are rounded (12px; cards 10px; buttons and inputs 8px; badges fully rounded) with **no outline**, per the brand. Depth comes from the panel-on-page contrast (white on pale in light mode, black on deep Midnight in dark mode) and one soft shadow (`0 1px 2px rgba(7,59,76,.06), 0 4px 12px rgba(7,59,76,.05)` in light mode, a deeper black shadow in dark mode), which grows a little on hover and while a card is dragged.
 - No borders on one edge of a panel, and no rule across the top of the page (brand "Avoid").
 - Focus is always visible: a 2px ring in `--focus` (Cerulean `#118AB2` in light mode, light Cerulean `#4CB5D9` in dark mode) with a 2px offset on every interactive element.
-- Motion is short (150 ms) and is turned off when the system asks for reduced motion. Switching between light and dark is instant, with no colour transition.
+- Motion is short (150 ms) and is turned off when the system asks for reduced motion. Switching between light and dark, from the menu or when the device's setting changes under System, is instant, with no colour transition.
 
 ### 6.5 Layout
 
 - Designed for 1280–1920px wide. The minimum supported width is 1024px.
-- **Top bar:** 62px tall, a rounded `--panel` with a soft shadow, floating at the top of the page. On the left, the wordmark with a Midnight square holding a Sea Green "A", the same in both modes. Then the tabs, on a `--page` track; the current tab is `--inverse` with `--inverse-ink` text (Midnight with white in light mode, Sea Mist with black in dark mode). On the right, the quick-find box (on `--page`, with a search icon and a `/` hint), the dark mode toggle (a quiet icon button, R-SHELL-7) and the "New deal" button (Sea Green, Midnight text).
+- **Top bar:** 62px tall, a rounded `--panel` with a soft shadow, floating at the top of the page. On the left, the wordmark with a Midnight square holding a Sea Green "A", the same in both modes. Then the tabs, on a `--page` track; the current tab is `--inverse` with `--inverse-ink` text (Midnight with white in light mode, Sea Mist with black in dark mode). On the right, the search box (on `--page`, with a search icon and a `/` hint), the "New deal" button (Sea Green, Midnight text) and the initials button (R-SHELL-9): a 36px circle in `--inverse` with its `--inverse-ink` initials in 13px semibold. Below 1280px the bar tightens so it fits at 1024px: the wordmark shows only its square (the name is still read out by screen readers), the gaps and the tabs' padding narrow, and the search box narrows first, to no less than 160px; its results keep their 360px width.
 - **Main area**: below the top bar, the page title and the primary action share the top row; the content sits below on the page.
 
 ### 6.6 Screens
@@ -79,6 +79,14 @@ Fonts load from Google Fonts (R-RUN-2), with `display=swap` so text shows at onc
 
 **Delete dialog.** Centred, 440px, on `--panel` and rounded, over the dimmed page. A Raspberry warning icon, the title, the list of consequences as short sentences, and the buttons: Cancel (focused) and Delete (Raspberry dark fill, white text, which passes 5.8:1).
 
+**Sign-in screen.** The page background with one centred `--panel` card, 400px wide, rounded and shadowed like the other panels: the wordmark at the top, "Sign in to Accountable" as a 20px semibold title, the Email and Password fields stacked as in the side panel form, and a full-width "Sign in" button (Sea Green, Midnight text). An error shows above the button in `--alert-ink`, announced to screen readers.
+
+**Search results.** A `--panel` list, rounded and shadowed, drops below the search box, as wide as the box and at least 360px. Each group has a small muted label (Organizations, Contacts, Deals), and each item its name in body text with a muted second line; a deal's stage shows as its stage badge. The chosen item has the pale hover highlight. "Searching…" and "No matches" are muted text in the list.
+
+**User menu.** A Radix dropdown on `--panel`, rounded and shadowed, aligned to the right edge of the initials button, about 240px wide: the name (semibold) and email (muted) at the top, a thin `--line` divider, a small muted "Theme" label over Light, Dark and System (each with an icon and a check on the current one), another divider, then "Sign out". The item under the pointer or keyboard has the pale hover highlight.
+
+**Added by.** On record pages, "Added by" is one more fact in the header, with the same muted label and body-text value as the others. On the timeline, "by Dana Lee (dana@acme.com)" follows the date in the same muted text.
+
 **Messages.** The confirmations and errors of R-SHELL-4 sit on `--inverse` with `--inverse-ink` text, so they stand out from the panels in either mode.
 
 **Empty and loading states.** Lists and charts show a pale shaped placeholder (a dim one in dark mode) while loading (skeleton), never a spinner over the whole page. An empty list says what's missing and offers the action, such as "No contacts yet. Add a contact".
@@ -90,9 +98,10 @@ These follow the tech stack's "prefer popular, well-supported libraries":
 - React Router for the pages, and TanStack Query for fetching, caching and optimistic updates.
 - TanStack Table for searching, sorting and paging the tables.
 - dnd-kit (`@dnd-kit/core`) for the pipeline's drag and drop. Each column is one draggable that a press on a card starts; where the card will land is worked out from the pointer and the cards' positions, and the lifted card and drop line move directly in the page with no React updates until the drop. Only the moved card redraws.
-- cmdk for the top bar's quick-find.
+- cmdk for the top bar's search box, with its own filtering turned off, since the backend searches.
 - Recharts for the charts.
 - React Hook Form with Zod for the forms.
-- Radix UI primitives for the dialog, side panel, select, checkbox and tooltip, for their keyboard and screen-reader support.
+- Radix UI primitives for the dialog, side panel, select, checkbox, tooltip and the user menu's dropdown, for their keyboard and screen-reader support.
 - Lucide for icons.
-- FastAPI, Pydantic and SQLAlchemy Core in the backend, and Faker, with a fixed seed, for the sample data.
+- FastAPI, Pydantic and SQLAlchemy Core in the backend, with Alembic for migrations, psycopg for Postgres, PyJWT for checking Supabase's tokens, and Faker, with a fixed seed, for the sample data.
+- The browser signs in by calling Supabase Auth's REST API with `fetch`, with no Supabase library.

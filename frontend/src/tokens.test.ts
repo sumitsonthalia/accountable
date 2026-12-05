@@ -128,6 +128,9 @@ const TEXT_PAIRS: [string, string][] = [
   ['--on-strong', '--danger-fill'], // the Delete button
   ['--on-strong', '--step-new'],
   ['--on-strong', '--step-lost'],
+  ['--ink', '--info-tint'], // the search result chosen
+  ['--ink-muted', '--info-tint'], // its second line
+  ['--ink-muted', '--hover'], // the user menu's item under the pointer
 ]
 
 /** Icons and marks that must pass 3:1 (WCAG 1.4.11): [mark, background]. */
@@ -137,6 +140,9 @@ const MARK_PAIRS: [string, string][] = [
   ['--check-ink', '--primary-ink'], // a ticked checkbox
   ['--focus', '--panel'], // the focus ring
   ['--focus', '--page'],
+  ['--primary-ink', '--panel'], // the user menu's check on the current theme
+  ['--primary-ink', '--hover'],
+  ['--ink-muted', '--hover'], // the user menu's icons
 ]
 
 const MODES: Mode[] = ['light', 'dark']

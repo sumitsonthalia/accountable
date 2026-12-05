@@ -37,6 +37,7 @@ import {
 } from './api'
 import { Checkbox } from './fields'
 import { STAGE_NAMES, cx, formatDate, formatWhen, isOverdue, overdueText, plural } from './lib'
+import { personLabel } from './people'
 
 // ---------------------------------------------------------------- toasts
 
@@ -577,6 +578,7 @@ export function Timeline({
                   <time className="entry-when mono" dateTime={a.occurred_at}>
                     {formatWhen(a.occurred_at, today)}
                   </time>
+                  <span className="entry-by">by {personLabel(a.created_by)}</span>
                   {other && (
                     <Link className="entry-link" to={other.to}>
                       {other.label}

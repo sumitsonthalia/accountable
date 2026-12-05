@@ -117,6 +117,8 @@ const acme: OrganizationDetail = {
   website: 'https://acme.com/',
   industry: 'Retail',
   notes: 'Renews every December.',
+  created_by: { id: 'u1', name: 'Dana Lee', email: 'dana@acme.com' },
+  updated_by: { id: 'u1', name: 'Dana Lee', email: 'dana@acme.com' },
   contacts,
   deals: [deal],
   summary: { open_deals: 1, open_value: 12000, won_value: 30500 },
@@ -368,6 +370,9 @@ describe('organization page', () => {
       'https://acme.com/',
     )
     expect(within(head).getByText('Renews every December.')).toBeInTheDocument()
+    expect(within(head).getByText('Added by').nextElementSibling).toHaveTextContent(
+      'Dana Lee (dana@acme.com)',
+    )
 
     const summary = screen.getByRole('region', { name: 'Summary' })
     expect(within(summary).getByText('Open deals').nextSibling).toHaveTextContent('1')
@@ -483,5 +488,17 @@ describe('organization page', () => {
     fail = false
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByRole('heading', { name: 'Cobalt' })).toBeInTheDocument()
+  })
+})
+
+describe('who added an organization (R-AUTH-8)', () => {
+  it('shows System for a record no one signed in added', () => {
+    serve()
+    renderAt(`/organizations/${empty.id}`, <OrganizationPage id={empty.id} />, (client) => {
+      client.setQueryData(keys.organizations, organizations)
+      client.setQueryData(keys.organization(empty.id), { ...empty, created_by: null })
+    })
+    const head = screen.getByRole('region', { name: 'Organization' })
+    expect(within(head).getByText('Added by').nextElementSibling).toHaveTextContent('System')
   })
 })

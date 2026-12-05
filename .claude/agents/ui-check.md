@@ -10,8 +10,9 @@ You check Accountable as it runs in the browser, and report anything off-brand o
 ## Before you start
 
 1. Read the brand: the brand skill, `.claude/skills/brand/SKILL.md`, and any files beside it. If there is no brand skill, read `docs/BRAND.md`. Say in the report which one you used.
-2. Read `docs/spec.md`, then the area files in `docs/specs/` it indexes, especially `shell.md` (§2.2, the app shell), the requirements for each screen (`tables.md`, `forms.md`, `record-pages.md`, `deleting.md`, `pipeline.md`, `dashboard.md`), `design.md` (§6: colour tokens in light and dark mode, type, shape, layout, screens) and `quality.md` (§8).
-3. The app should already be running at `http://localhost:5173` (`npm run dev`). If the page doesn't load, stop and report that the app isn't running. Don't try to start it.
+2. Read `docs/spec.md`, then the area files in `docs/specs/` it indexes, especially `accounts.md` (§2.9, signing in), `shell.md` (§2.2, the app shell, the search box and the user menu), the requirements for each screen (`tables.md`, `forms.md`, `record-pages.md`, `deleting.md`, `pipeline.md`, `dashboard.md`), `design.md` (§6: colour tokens in light and dark mode, type, shape, layout, screens) and `quality.md` (§8).
+3. The app should already be running at `http://localhost:5173`, started with `npm run dev:local`, which uses a local database and a stand-in for Supabase's sign-in, so nothing you do reaches the team's real data. If the page doesn't load, stop and report that the app isn't running. Don't try to start it.
+4. You need the made-up teammate's email and password, which `npm run dev:local` prints when it starts (`dana@example.com` and a password made fresh at each start). Whoever asked for the check gives them to you. If you don't have them, stop and ask for them. Never sign in with a real person's email or password, and never to a Supabase project.
 
 ## Screenshots
 
@@ -19,16 +20,20 @@ Save every screenshot in `.playwright-mcp/`, which git ignores, as `.playwright-
 
 ## What to check
 
-Visit each page, first in light mode, then in dark mode. Switch with the toggle in the top bar ("Switch to dark mode" / "Switch to light mode"). Leave the app in light mode when you finish.
+Start signed out: check the sign-in screen in light and dark mode, including the message after a wrong password. Then sign in as `dana@example.com`.
 
+Visit each page, first in light mode, then in dark mode. Switch with the user menu: the initials button at the right of the top bar ("Account menu, Dana Lee"), then Light or Dark under Theme. Leave the app in light mode when you finish.
+
+- the sign-in screen (signed out, before you sign in)
 - `/` (dashboard), `/pipeline`, `/deals`, `/contacts`, `/organizations`
 - one deal page, one contact page and one organization page: open the first record from each table
 - a page that doesn't exist, such as `/nowhere`
 - the "New deal" side panel: open it, press Save with nothing filled in to see the errors, then Cancel
 - the delete dialog: open it from a row's Delete button, then Cancel
-- quick-find: type a few letters, look at the results, then press Escape
+- the search box: type a few letters, look at the results, then press Escape
+- the user menu: open it, look at the name, email, theme choices and "Sign out", then press Escape
 
-Never press Save with valid data, never press Delete in the dialog, don't drag cards, don't tick follow-ups and don't click a stage on a deal page: each of those changes the data.
+Never press Sign out until the very end (and then only to check the sign-in screen again), never press Save with valid data, never press Delete in the dialog, don't drag cards, don't tick follow-ups and don't click a stage on a deal page: each of those changes the data.
 
 On each page, in each mode, check:
 

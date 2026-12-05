@@ -1,7 +1,9 @@
-"""The FastAPI app: request models with their validation, the routes in spec §5, and the
-404, 409 and 422 handlers. Each route is a short function that calls logic.py inside one
-transaction, which commits before the response is sent (R-RUN-5)."""
+"""The FastAPI app: request models with their validation, the routes in spec §5, the 404,
+409 and 422 handlers, and the built frontend (R-RUN-8). Every route but GET /api/config
+needs a signed-in person (R-AUTH-4). Each route is a short function that calls logic.py
+inside one transaction, which commits before the response is sent (R-RUN-5)."""
 
+import os
 import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager, asynccontextmanager
@@ -10,14 +12,14 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
 from sqlalchemy import Connection
 
-from backend import db, logic, seed
+from backend import auth, db, logic, migrate, seed
 
 # ---------------------------------------------------------------- validation messages
 
@@ -173,7 +175,7 @@ class ActivityIn(Body):
 
     @model_validator(mode="after")
     def _local_time(self):
-        # One user on one computer: "when" is a local time with no time zone.
+        # "When" is a local time in the team's time zone, with no time zone of its own.
         if self.occurred_at is not None:
             self.occurred_at = self.occurred_at.replace(tzinfo=None, microsecond=0)
         return self
@@ -223,47 +225,113 @@ def _add_error_handlers(app: FastAPI) -> None:
 
 # ---------------------------------------------------------------- the app
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
-
+LOCAL_HOSTS = ["localhost", "127.0.0.1"]
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 Limit = Annotated[int, Query(ge=1, le=500)]
 Offset = Annotated[int, Query(ge=0)]
+User = Annotated[dict[str, str], Depends(auth.current_user)]
 Transaction = Callable[[], AbstractContextManager[Connection]]
 
 
-def create_app(db_path: Path | None = None) -> FastAPI:
-    """Build the app, with its routes and handlers, on the database at `db_path`."""
-    engine = db.make_engine(db_path)
+def allowed_hosts() -> list[str]:
+    """R-RUN-7: this computer, and the service's own address when Render runs it."""
+    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    return LOCAL_HOSTS + ([render_host] if render_host else [])
+
+
+class MissingSettings(RuntimeError):
+    """The backend can't start without the Supabase settings (R-RUN-8)."""
+
+
+def create_app(
+    db_url: Path | str | None = None,
+    settings: auth.Settings | None = None,
+    keys: auth.KeySet | None = None,
+    frontend_dir: Path | None = FRONTEND_DIR,
+) -> FastAPI:
+    """Build the app on the database at `db_url` (a SQLite file, a URL, or the default),
+    checking tokens with `settings` (the environment's by default) and `keys` (fetched
+    from Supabase by default), and serving the built frontend from `frontend_dir`."""
+    engine = db.make_engine(db_url)
+    settings = settings or auth.Settings.from_env()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        if db.create_if_missing(engine):
+        missing = settings.missing()
+        if missing:
+            raise MissingSettings(
+                f"Accountable can't start: set {' and '.join(missing)} in .env "
+                "(or in Render's settings). .env.example lists them."
+            )
+        if migrate.migrate(engine):
             seed.seed(engine)  # R-RUN-3: a new database starts with the sample data
         yield
         engine.dispose()
 
     app = FastAPI(title="Accountable", lifespan=lifespan)
-    # Only requests addressed to this computer: a web page that rebinds its own domain to
-    # 127.0.0.1 can't read or change the data.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+    app.state.authenticator = auth.Authenticator(settings, keys)
+    # Only requests addressed to known hosts: a web page that rebinds its own domain to
+    # the server's address can't read or change the data.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts())
     _add_error_handlers(app)
 
     def tx() -> AbstractContextManager[Connection]:
         return engine.begin()
 
-    @app.get("/api/meta")
+    @app.get("/api/config")
+    def config():
+        """Signed out too: the two public values the sign-in screen needs."""
+        return {
+            "supabase_url": settings.supabase_url,
+            "supabase_publishable_key": settings.supabase_publishable_key,
+        }
+
+    # Every other route needs a signed-in person.
+    api = APIRouter(dependencies=[Depends(auth.current_user)])
+
+    @api.get("/api/meta")
     def meta():
         return logic.meta()
 
-    _add_organization_routes(app, tx)
-    _add_contact_routes(app, tx)
-    _add_deal_routes(app, tx)
-    _add_activity_routes(app, tx)
-    _add_summary_routes(app, tx)
+    @api.get("/api/search")
+    def search(q: Annotated[str, Query()] = ""):
+        with tx() as conn:
+            return logic.search(conn, q)
+
+    _add_organization_routes(api, tx)
+    _add_contact_routes(api, tx)
+    _add_deal_routes(api, tx)
+    _add_activity_routes(api, tx)
+    _add_summary_routes(api, tx)
+
+    @api.api_route(
+        "/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
+    )
+    def unknown_api_route(rest: str):
+        raise logic.NotFound()
+
+    app.include_router(api)
+    if frontend_dir is not None and (frontend_dir / "index.html").is_file():
+        _serve_frontend(app, frontend_dir)
     return app
 
 
-def _add_organization_routes(app: FastAPI, tx: Transaction) -> None:
+def _serve_frontend(app: FastAPI, root: Path) -> None:
+    """R-RUN-8: the built files, and the app's page for any other path, so a refresh on
+    /deals/12 works. Paths under /api never get here: the router above answers them."""
+    root = root.resolve()
+    index = root / "index.html"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        file = (root / path).resolve()
+        if path and file.is_relative_to(root) and file.is_file():
+            return FileResponse(file)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+def _add_organization_routes(app: APIRouter, tx: Transaction) -> None:
     """The organization routes."""
 
     @app.get("/api/organizations")
@@ -272,9 +340,9 @@ def _add_organization_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.list_organizations(conn)
 
     @app.post("/api/organizations", status_code=201)
-    def create_organization(body: OrganizationIn):
+    def create_organization(body: OrganizationIn, user: User):
         with tx() as conn:
-            return logic.create_organization(conn, body.model_dump())
+            return logic.create_organization(conn, body.model_dump(), user)
 
     @app.get("/api/organizations/{org_id}")
     def get_organization(org_id: int):
@@ -282,9 +350,9 @@ def _add_organization_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.get_organization(conn, org_id)
 
     @app.put("/api/organizations/{org_id}")
-    def update_organization(org_id: int, body: OrganizationIn):
+    def update_organization(org_id: int, body: OrganizationIn, user: User):
         with tx() as conn:
-            return logic.update_organization(conn, org_id, body.model_dump())
+            return logic.update_organization(conn, org_id, body.model_dump(), user)
 
     @app.get("/api/organizations/{org_id}/delete-impact")
     def organization_impact(org_id: int):
@@ -292,12 +360,12 @@ def _add_organization_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.delete_impact(conn, "organization", org_id)
 
     @app.delete("/api/organizations/{org_id}")
-    def delete_organization(org_id: int):
+    def delete_organization(org_id: int, user: User):
         with tx() as conn:
-            return logic.delete_record(conn, "organization", org_id)
+            return logic.delete_record(conn, "organization", org_id, user)
 
 
-def _add_contact_routes(app: FastAPI, tx: Transaction) -> None:
+def _add_contact_routes(app: APIRouter, tx: Transaction) -> None:
     """The contact routes."""
 
     @app.get("/api/contacts")
@@ -306,9 +374,9 @@ def _add_contact_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.list_contacts(conn)
 
     @app.post("/api/contacts", status_code=201)
-    def create_contact(body: ContactIn):
+    def create_contact(body: ContactIn, user: User):
         with tx() as conn:
-            return logic.create_contact(conn, body.model_dump())
+            return logic.create_contact(conn, body.model_dump(), user)
 
     @app.get("/api/contacts/{contact_id}")
     def get_contact(contact_id: int):
@@ -316,9 +384,9 @@ def _add_contact_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.get_contact(conn, contact_id)
 
     @app.put("/api/contacts/{contact_id}")
-    def update_contact(contact_id: int, body: ContactIn):
+    def update_contact(contact_id: int, body: ContactIn, user: User):
         with tx() as conn:
-            return logic.update_contact(conn, contact_id, body.model_dump())
+            return logic.update_contact(conn, contact_id, body.model_dump(), user)
 
     @app.get("/api/contacts/{contact_id}/delete-impact")
     def contact_impact(contact_id: int):
@@ -326,9 +394,9 @@ def _add_contact_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.delete_impact(conn, "contact", contact_id)
 
     @app.delete("/api/contacts/{contact_id}")
-    def delete_contact(contact_id: int):
+    def delete_contact(contact_id: int, user: User):
         with tx() as conn:
-            return logic.delete_record(conn, "contact", contact_id)
+            return logic.delete_record(conn, "contact", contact_id, user)
 
     @app.get("/api/contacts/{contact_id}/timeline")
     def contact_timeline(contact_id: int, limit: Limit = 20, offset: Offset = 0):
@@ -336,7 +404,7 @@ def _add_contact_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.timeline(conn, "contact", contact_id, limit, offset)
 
 
-def _add_deal_routes(app: FastAPI, tx: Transaction) -> None:
+def _add_deal_routes(app: APIRouter, tx: Transaction) -> None:
     """The deal routes, with moving a card on the board."""
 
     @app.get("/api/deals")
@@ -345,9 +413,9 @@ def _add_deal_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.list_deals(conn)
 
     @app.post("/api/deals", status_code=201)
-    def create_deal(body: DealIn):
+    def create_deal(body: DealIn, user: User):
         with tx() as conn:
-            return logic.create_deal(conn, body.model_dump())
+            return logic.create_deal(conn, body.model_dump(), user)
 
     @app.get("/api/deals/{deal_id}")
     def get_deal(deal_id: int):
@@ -355,16 +423,16 @@ def _add_deal_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.get_deal(conn, deal_id)
 
     @app.put("/api/deals/{deal_id}")
-    def update_deal(deal_id: int, body: DealIn):
+    def update_deal(deal_id: int, body: DealIn, user: User):
         with tx() as conn:
-            return logic.update_deal(conn, deal_id, body.model_dump())
+            return logic.update_deal(conn, deal_id, body.model_dump(), user)
 
     @app.post("/api/deals/{deal_id}/move")
-    def move_deal(deal_id: int, body: MoveIn):
+    def move_deal(deal_id: int, body: MoveIn, user: User):
         assert body.stage is not None  # required, so validation refused a blank
         with tx() as conn:
             return logic.move_deal(
-                conn, deal_id, body.stage, body.before_id, body.after_id
+                conn, deal_id, body.stage, body.before_id, body.after_id, user
             )
 
     @app.get("/api/deals/{deal_id}/delete-impact")
@@ -373,9 +441,9 @@ def _add_deal_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.delete_impact(conn, "deal", deal_id)
 
     @app.delete("/api/deals/{deal_id}")
-    def delete_deal(deal_id: int):
+    def delete_deal(deal_id: int, user: User):
         with tx() as conn:
-            return logic.delete_record(conn, "deal", deal_id)
+            return logic.delete_record(conn, "deal", deal_id, user)
 
     @app.get("/api/deals/{deal_id}/timeline")
     def deal_timeline(deal_id: int, limit: Limit = 20, offset: Offset = 0):
@@ -383,33 +451,33 @@ def _add_deal_routes(app: FastAPI, tx: Transaction) -> None:
             return logic.timeline(conn, "deal", deal_id, limit, offset)
 
 
-def _add_activity_routes(app: FastAPI, tx: Transaction) -> None:
+def _add_activity_routes(app: APIRouter, tx: Transaction) -> None:
     """The activity routes."""
 
     @app.post("/api/activities", status_code=201)
-    def create_activity(body: ActivityIn):
+    def create_activity(body: ActivityIn, user: User):
         with tx() as conn:
-            return logic.create_activity(conn, body.model_dump())
+            return logic.create_activity(conn, body.model_dump(), user)
 
     @app.put("/api/activities/{activity_id}")
-    def update_activity(activity_id: int, body: ActivityIn):
+    def update_activity(activity_id: int, body: ActivityIn, user: User):
         with tx() as conn:
-            return logic.update_activity(conn, activity_id, body.model_dump())
+            return logic.update_activity(conn, activity_id, body.model_dump(), user)
 
     @app.patch("/api/activities/{activity_id}/done")
-    def set_done(activity_id: int, body: DoneIn):
+    def set_done(activity_id: int, body: DoneIn, user: User):
         assert body.done is not None  # required, so validation refused a blank
         with tx() as conn:
-            return logic.set_done(conn, activity_id, body.done)
+            return logic.set_done(conn, activity_id, body.done, user)
 
     @app.delete("/api/activities/{activity_id}")
-    def delete_activity(activity_id: int):
+    def delete_activity(activity_id: int, user: User):
         with tx() as conn:
-            logic.delete_activity(conn, activity_id)
+            logic.delete_activity(conn, activity_id, user)
             return {"deleted": activity_id}
 
 
-def _add_summary_routes(app: FastAPI, tx: Transaction) -> None:
+def _add_summary_routes(app: APIRouter, tx: Transaction) -> None:
     """The pipeline and the dashboard."""
 
     @app.get("/api/pipeline")

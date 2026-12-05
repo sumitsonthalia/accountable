@@ -1,25 +1,36 @@
 """The sample data generator and its command line (spec §7).
 
-    python -m backend.seed [--scale N] [--db PATH]
+    python -m backend.seed [--scale N] [--db PATH] [--force]
 
 Dates are relative to today (spec concern 9), and the same seed always gives the same records.
 Each deal is built by walking its stage history, so its stage-change entries, furthest stage
 and dates agree. Reseeding deletes every row and inserts the new ones in one transaction, so
-it works while the app is running.
+it works while the app is running. On Postgres, which the whole team shares, the command line
+refuses unless it's given --force (R-RUN-4).
 """
 
 import argparse
 import math
 import random
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from faker import Faker
-from sqlalchemy import Engine, delete, insert
+from sqlalchemy import (
+    Connection,
+    Engine,
+    Select,
+    delete,
+    func,
+    insert,
+    literal,
+    select,
+)
 
-from backend import db
+from backend import db, migrate
 from backend.db import activities, contacts, deals, organizations
 from backend.logic import (
     OPEN_STAGES,
@@ -673,9 +684,31 @@ def generate(scale: int = 1, seed: int = SEED, today: date | None = None) -> Sam
     return _Generator(scale, seed, today or db.today()).generate()
 
 
+SEEDED_TABLES = (organizations, contacts, deals, activities)
+
+
+def sequence_resets() -> list[Select]:
+    """Postgres: move each table's id sequence past the highest id the sample data set, so
+    the next record added gets a new id. The sample data sets its ids, which a sequence
+    doesn't see."""
+    statements: list[Select] = []
+    for table in SEEDED_TABLES:
+        highest = select(func.coalesce(func.max(table.c.id), 0) + 1).scalar_subquery()
+        sequence = func.pg_get_serial_sequence(literal(str(table.name)), literal("id"))
+        statements.append(select(func.setval(sequence, highest, False)))
+    return statements
+
+
+def _reset_sequences(conn: Connection) -> None:
+    if conn.dialect.name == "postgresql":
+        for statement in sequence_resets():
+            conn.execute(statement)
+
+
 def seed(engine: Engine, scale: int = 1, seed_value: int = SEED) -> SampleData:
-    """Empties every table and loads the sample data, in one transaction."""
-    db.create_if_missing(engine)
+    """Empties every table and loads the sample data, in one transaction. The sample
+    records have no created_by, so they show as added by System (R-AUTH-8)."""
+    migrate.migrate(engine)
     data = generate(scale, seed_value)
     with engine.begin() as conn:
         for table in (activities, deals, contacts, organizations):
@@ -688,6 +721,7 @@ def seed(engine: Engine, scale: int = 1, seed_value: int = SEED) -> SampleData:
         ):
             if rows:
                 conn.execute(insert(table), rows)
+        _reset_sequences(conn)
     return data
 
 
@@ -699,15 +733,29 @@ def main(argv: list[str] | None = None) -> None:
         "--scale", type=int, default=1, help="multiply every count by N (default 1)"
     )
     parser.add_argument(
-        "--db", type=Path, default=None, help="the database file (default: the app's)"
+        "--db",
+        type=Path,
+        default=None,
+        help="a SQLite file (default: DATABASE_URL, or the app's file)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="allow a Postgres database, which deletes the whole team's data",
     )
     args = parser.parse_args(argv)
-    path = args.db.resolve() if args.db else db.db_path()
-    engine = db.make_engine(path)
+    url = f"sqlite:///{args.db.resolve()}" if args.db else db.database_url()
+    if db.is_postgres(url) and not args.force:
+        sys.exit(
+            "DATABASE_URL is a Postgres database, which the whole team shares. "
+            "Seeding it deletes everyone's data. Run `npm run seed -- --force` to do it."
+        )
+    engine = db.make_engine(url)
     data = seed(engine, args.scale)
     engine.dispose()
+    where = args.db.resolve() if args.db else engine.url.render_as_string()
     print(
-        f"Loaded the sample data into {path}: {len(data.organizations)} organizations, "
+        f"Loaded the sample data into {where}: {len(data.organizations)} organizations, "
         f"{len(data.contacts)} contacts, {len(data.deals)} deals and {len(data.activities)} timeline entries."
     )
 

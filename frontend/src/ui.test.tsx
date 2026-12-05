@@ -373,12 +373,14 @@ const entries = [
     kind: 'note',
     description: 'Met at the trade show',
     occurred_at: '2026-11-20T09:00:00',
+    created_by: { id: 'u1', name: 'Dana Lee', email: 'dana@acme.com' },
   }),
   activity({
     id: 4,
     kind: 'stage_change',
     description: 'Moved from Proposal to Negotiation',
     occurred_at: '2026-12-05T10:42:00',
+    created_by: { id: 'u2', name: 'sam@acme.com', email: 'sam@acme.com' },
   }),
   activity({
     id: 2,
@@ -455,6 +457,13 @@ describe('Timeline', () => {
     expect(within(email).getByRole('checkbox', { name: 'Done: Sent the quote' })).toBeChecked()
     await user.click(within(call).getByRole('checkbox', { name: 'Done: Asked for a quote' }))
     expect(onToggleDone).toHaveBeenCalledWith(entries[2], true)
+  })
+
+  it('says who added each entry, stage changes included (R-AUTH-8)', () => {
+    renderTimeline()
+    const items = screen.getAllByRole('listitem')
+    const by = items.map((li) => li.querySelector('.entry-by')!.textContent)
+    expect(by).toEqual(['by sam@acme.com', 'by System', 'by System', 'by Dana Lee (dana@acme.com)'])
   })
 
   it('links each entry to the other record', () => {

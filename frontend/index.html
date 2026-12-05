@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Accountable</title>
     <script>
-      // Dark mode before the first paint, so a reload never flashes light (R-SHELL-8).
-      // src/theme.ts reads the same key the same way: only "dark" means dark.
+      // The theme before the first paint, so a reload never flashes the wrong mode (R-SHELL-8).
+      // src/theme.ts reads the same key the same way: "dark" is dark, "system" follows the
+      // device, and anything else is light.
       try {
-        if (localStorage.getItem('accountable-theme') === 'dark') {
+        var choice = localStorage.getItem('accountable-theme')
+        var deviceDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (choice === 'dark' || (choice === 'system' && deviceDark)) {
           document.documentElement.dataset.theme = 'dark'
         }
       } catch {

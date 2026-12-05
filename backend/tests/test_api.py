@@ -5,13 +5,20 @@ import time
 from datetime import date, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from backend import db, seed
-from backend.app import create_app
 from backend.db import activities
-from backend.tests.conftest import TODAY, default_db_untouched
+from backend.tests.conftest import (
+    DANA,
+    DANA_NAME,
+    TODAY,
+    app_for,
+    bearer,
+    client_for,
+    default_db_untouched,
+    make_token,
+)
 
 # ---------------------------------------------------------------- helpers
 
@@ -662,7 +669,7 @@ def test_delete_counts_match_the_rows_that_changed(tmp_path):
     path = tmp_path / "impact.db"
     engine = db.make_engine(path)
     seed.seed(engine)
-    with TestClient(create_app(path), base_url="http://localhost") as client:
+    with client_for(app_for(path)) as client:
 
         def total():
             with engine.connect() as conn:
@@ -912,9 +919,7 @@ def test_dashboard_changes_after_a_win_and_a_new_follow_up(client, dashboard_dat
 def test_dashboard_on_awkward_days(tmp_path, monkeypatch, today):
     monkeypatch.setenv("ACCOUNTABLE_TODAY", today)
     path = tmp_path / "awkward.db"
-    with TestClient(
-        create_app(path), base_url="http://localhost"
-    ) as client:  # a new file: created and seeded
+    with client_for(app_for(path)) as client:  # a new file: created and seeded
         dash = ok(client.get("/api/dashboard"))
         assert len(dash["monthly"]) == 12 and dash["monthly"][-1]["month"] == today[:7]
         assert dash["won_this_month"]["count"] >= 1
@@ -942,9 +947,9 @@ def test_dashboard_on_awkward_days(tmp_path, monkeypatch, today):
 def test_a_record_written_by_one_app_is_read_by_a_new_app(tmp_path):
     """R-RUN-5: still there after a restart."""
     path = tmp_path / "keep.db"
-    with TestClient(create_app(path), base_url="http://localhost") as first:
+    with client_for(app_for(path)) as first:
         made = deal(first, "Kept", value=4321)
-    with TestClient(create_app(path), base_url="http://localhost") as second:
+    with client_for(app_for(path)) as second:
         assert ok(second.get(f"/api/deals/{made['id']}"))["value"] == 4321
         assert len(ok(second.get("/api/deals"))) == 251  # not reseeded
 
@@ -953,7 +958,7 @@ def test_a_missing_database_is_created_and_seeded(tmp_path):
     """R-RUN-3."""
     path = tmp_path / "sub" / "new.db"
     assert not path.exists()
-    with TestClient(create_app(path), base_url="http://localhost") as client:
+    with client_for(app_for(path)) as client:
         assert len(ok(client.get("/api/deals"))) == 250
         assert len(ok(client.get("/api/organizations"))) == 50
     assert path.exists()
@@ -972,7 +977,7 @@ def big_client(tmp_path_factory):
     engine = db.make_engine(path)
     seed.seed(engine, scale=10)
     engine.dispose()
-    with TestClient(create_app(path), base_url="http://localhost") as client:
+    with client_for(app_for(path)) as client:
         yield client
 
 
@@ -993,3 +998,134 @@ def test_requests_for_another_host_are_refused(client):
     """A page that rebinds its own domain to 127.0.0.1 can't reach the data."""
     assert client.get("/api/meta").status_code == 200
     assert client.get("/api/meta", headers={"host": "evil.example"}).status_code == 400
+
+
+# ---------------------------------------------------------------- B-PEOPLE through the API
+
+DANA_PERSON = {"id": DANA["id"], "name": DANA_NAME, "email": DANA["email"]}
+SAM_ID = "22222222-2222-2222-2222-222222222222"
+SAM_PERSON = {"id": SAM_ID, "name": "sam@acme.com", "email": "sam@acme.com"}
+
+
+def as_sam() -> dict:
+    return bearer(make_token(sub=SAM_ID, email="sam@acme.com", metadata={}))
+
+
+def test_each_route_that_returns_a_record_says_who_added_and_changed_it(client):
+    o = org(client)
+    c = contact(client, organization_id=o["id"])
+    d = deal(client, organization_id=o["id"], contact_id=c["id"])
+    a = activity(client, deal_id=d["id"])
+    for made in (o, c, d, a):
+        assert made["created_by"] == DANA_PERSON and made["updated_by"] == DANA_PERSON
+
+    sam = as_sam()
+    changed = [
+        ok(
+            client.put(
+                f"/api/organizations/{o['id']}", json={"name": "A2"}, headers=sam
+            )
+        ),
+        ok(client.put(f"/api/contacts/{c['id']}", json={"name": "C2"}, headers=sam)),
+        ok(
+            client.put(
+                f"/api/deals/{d['id']}", json=deal_body(d, name="D2"), headers=sam
+            )
+        ),
+        ok(
+            client.put(
+                f"/api/activities/{a['id']}",
+                json={
+                    "kind": "call",
+                    "description": "x",
+                    "occurred_at": "2026-12-01T10:00",
+                    "deal_id": d["id"],
+                },
+                headers=sam,
+            )
+        ),
+    ]
+    for record in changed:
+        assert (
+            record["created_by"] == DANA_PERSON and record["updated_by"] == SAM_PERSON
+        )
+    for path in (
+        f"/api/organizations/{o['id']}",
+        f"/api/contacts/{c['id']}",
+        f"/api/deals/{d['id']}",
+    ):
+        assert ok(client.get(path))["updated_by"] == SAM_PERSON
+
+
+def test_a_drag_is_recorded_as_the_mover_on_the_deal_and_its_timeline(client):
+    d = deal(client)
+    sam = as_sam()
+    moved = ok(
+        client.post(
+            f"/api/deals/{d['id']}/move",
+            json={"stage": "won", "before_id": None, "after_id": None},
+            headers=sam,
+        )
+    )
+    assert moved["created_by"] == DANA_PERSON and moved["updated_by"] == SAM_PERSON
+    entry = ok(client.get(f"/api/deals/{d['id']}/timeline"))["items"][0]
+    assert entry["kind"] == "stage_change" and entry["created_by"] == SAM_PERSON
+    recent = ok(client.get("/api/dashboard"))["recent_activity"][0]
+    assert recent["created_by"] == SAM_PERSON
+
+
+def test_follow_ups_and_done_carry_people(client):
+    c = contact(client)
+    a = activity(client, contact_id=c["id"], follow_up_date="2026-12-07")
+    assert (
+        ok(client.get(f"/api/contacts/{c['id']}"))["follow_ups"][0]["created_by"]
+        == DANA_PERSON
+    )
+    assert (
+        ok(client.get("/api/dashboard"))["follow_ups"][0]["created_by"] == DANA_PERSON
+    )
+    done = ok(
+        client.patch(
+            f"/api/activities/{a['id']}/done", json={"done": True}, headers=as_sam()
+        )
+    )
+    assert done["updated_by"] == SAM_PERSON
+
+
+def test_sample_records_show_null_for_people(tmp_path):
+    path = tmp_path / "sample.db"
+    with client_for(app_for(path)) as client:
+        first = ok(client.get("/api/deals"))[0]
+        full = ok(client.get(f"/api/deals/{first['id']}"))
+        assert full["created_by"] is None and full["updated_by"] is None
+
+
+# ---------------------------------------------------------------- B-SEARCH through the API
+
+
+def test_search_finds_each_kind_and_a_record_added_a_moment_ago(client):
+    o = org(client, "Acme Corp", industry="Retail")
+    contact(client, "Dana Acmeson", organization_id=o["id"])
+    assert ok(client.get("/api/search", params={"q": "ACM"})) == {
+        "organizations": [{"id": o["id"], "name": "Acme Corp", "industry": "Retail"}],
+        "contacts": [
+            {"id": 1, "name": "Dana Acmeson", "organization_name": "Acme Corp"}
+        ],
+        "deals": [],
+    }
+    d = deal(client, "Acme renewal", stage="proposal", organization_id=o["id"])
+    assert ok(client.get("/api/search?q=cMe"))["deals"] == [
+        {
+            "id": d["id"],
+            "name": "Acme renewal",
+            "organization_name": "Acme Corp",
+            "stage": "proposal",
+        }
+    ]
+
+
+def test_search_with_no_query_gives_empty_lists(client):
+    org(client, "Acme")
+    empty = {"organizations": [], "contacts": [], "deals": []}
+    assert ok(client.get("/api/search")) == empty
+    assert ok(client.get("/api/search?q=%20%20")) == empty

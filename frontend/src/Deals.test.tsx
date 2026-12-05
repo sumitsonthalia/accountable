@@ -59,6 +59,7 @@ function deal(overrides: Partial<Deal> & Pick<Deal, 'id' | 'name'>): Deal {
 const acme = deal({
   id: 1,
   name: 'Acme renewal',
+  created_by: { id: 'u1', name: 'Dana Lee', email: 'dana@acme.com' },
   organization_id: 1,
   organization_name: 'Acme',
   contact_id: 10,
@@ -493,6 +494,7 @@ describe('deal page', () => {
 
     const fact = (label: string) => within(head).getByText(label).nextElementSibling!
     expect(fact('Value')).toHaveTextContent('$50,000')
+    expect(fact('Added by')).toHaveTextContent('Dana Lee (dana@acme.com)')
     expect(fact('Probability')).toHaveTextContent('50%')
     expect(fact('Expected revenue')).toHaveTextContent('$25,000')
     expect(fact('Close date')).toHaveTextContent('1 Dec')
