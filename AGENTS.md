@@ -16,6 +16,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - Each change has its own folder, `docs/changes/<branch name>/`, named after its git branch, with its `intent.md` (what the change is for) and `plan.md` (how it gets built).
 - Read only the current change's folder: the one named after the branch you're on. The other folders are records of past changes; don't read them or follow them, since the spec already describes what they built.
 - When a change alters how the product works, update the spec in the same change, so it describes the product as it will be once the change is merged: every area file in `docs/specs/` the change affects, and `docs/spec.md` too when the summary or the index changes (such as a new area file). Keep the section numbers (§) and requirement IDs as they are, since code and tests refer to them.
+- A setting kept in an outside service's dashboard (Supabase, Render) isn't in the code, so it's easy to leave at its default. When a change relies on one, write it into the spec as a deploy step, have the backend check it when it starts where it can (as R-AUTH-10 does for Supabase's sign-ups), and read the live value with the service's MCP server or public API. Settle the ones that can't be changed later, such as Render's region, before the first deploy.
 - At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md` to improve the harness.
 
 Update `docs/STATUS.md` when you finish a piece of work
