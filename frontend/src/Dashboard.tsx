@@ -44,7 +44,7 @@ import {
   stageColour,
 } from './lib'
 import { Checkbox } from './fields'
-import { KIND_LABELS, LoadError, Skeleton, errorMessage, useToast } from './ui'
+import { KIND_LABELS, LoadError, Skeleton, errorMessage, useFadeWhenMore, useToast } from './ui'
 
 // Chart colours are tokens (spec §6.2), so the charts follow light and dark mode.
 const WON_LINE = 'var(--primary-ink)'
@@ -532,6 +532,7 @@ function About({ a }: { a: Activity }) {
 function FollowUps({ data }: { data: DashboardData }) {
   const toast = useToast()
   const setDone = useSetDone()
+  const fade = useFadeWhenMore<HTMLUListElement>()
   const soon = data.follow_ups.length - data.follow_ups_overdue
   return (
     <section className="panel" aria-labelledby="follow-ups-title">
@@ -551,7 +552,7 @@ function FollowUps({ data }: { data: DashboardData }) {
         <p className="muted empty-small">No follow-ups due this week.</p>
       ) : (
         // Every follow-up is listed (R-DASH-5); a long list scrolls inside the panel.
-        <ul className="list follow-up-list">
+        <ul ref={fade} className="list follow-up-list">
           {data.follow_ups.map((a) => {
             const overdue = isOverdue(a.follow_up_date, a.done, data.today)
             return (

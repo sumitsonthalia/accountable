@@ -51,7 +51,7 @@ import {
   plural,
   stageColour,
 } from './lib'
-import { LateBadge, LoadError, Skeleton, errorMessage, useToast } from './ui'
+import { LateBadge, LoadError, Skeleton, errorMessage, useFadeWhenMore, useToast } from './ui'
 
 // ---------------------------------------------------------------- cards
 
@@ -144,9 +144,17 @@ const DealCard = memo(function DealCard(props: CardProps) {
  */
 function DragArea({ stage, children }: { stage: StageKey; children: ReactNode }) {
   const { setNodeRef, listeners } = useDraggable({ id: `column-${stage}` })
+  const fade = useFadeWhenMore<HTMLOListElement>()
+  const ref = useCallback(
+    (node: HTMLOListElement | null) => {
+      setNodeRef(node)
+      fade(node)
+    },
+    [setNodeRef, fade],
+  )
   return (
     <ol
-      ref={setNodeRef}
+      ref={ref}
       className="cards"
       aria-label={`${STAGE_NAMES[stage]} deals`}
       onPointerDown={(e) => {

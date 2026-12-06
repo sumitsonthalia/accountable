@@ -156,6 +156,33 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
   )
 }
 
+/**
+ * A ref for a list that scrolls inside its panel. While more of the list is below what shows,
+ * it has `data-more`, which fades its bottom edge (spec §6.3), so a row cut off at the edge
+ * reads as "scroll for more". Kept up to date as it scrolls, resizes and its rows change.
+ */
+export function useFadeWhenMore<T extends HTMLElement>(): (node: T | null) => void {
+  const stop = useRef<() => void>(undefined)
+  return useCallback((node: T | null) => {
+    stop.current?.()
+    stop.current = undefined
+    if (!node) return
+    const update = () =>
+      node.toggleAttribute('data-more', node.scrollHeight - node.scrollTop - node.clientHeight > 1)
+    update()
+    node.addEventListener('scroll', update, { passive: true })
+    const rows = new MutationObserver(update)
+    rows.observe(node, { childList: true, subtree: true })
+    const size = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+    size?.observe(node)
+    stop.current = () => {
+      node.removeEventListener('scroll', update)
+      rows.disconnect()
+      size?.disconnect()
+    }
+  }, [])
+}
+
 export function Skeleton({ rows = 6, height = 20 }: { rows?: number; height?: number }) {
   return (
     <div className="skeleton" aria-busy="true" aria-label="Loading">

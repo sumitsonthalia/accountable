@@ -11,7 +11,7 @@
     "dev:local": "node scripts/dev-local.mjs",
     "build": "npm run build -w frontend",
     "start:local": "npm run build && uv run --env-file .env uvicorn backend.app:app --host 127.0.0.1 --port 8000",
-    "seed": "uv run python -m backend.seed",
+    "seed": "node --env-file-if-exists=.env scripts/seed.mjs",
     "test": "npm run test:backend && npm run test:frontend && npm run test:e2e",
     "test:backend": "uv run pytest -m \"not speed\" --cov --cov-report=term-missing --cov-fail-under=80 && uv run pytest -m speed",
     "test:frontend": "npm run test -w frontend",

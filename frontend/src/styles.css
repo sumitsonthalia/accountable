@@ -68,6 +68,8 @@
   --shadow: 0 1px 2px rgba(7, 59, 76, 0.06), 0 4px 12px rgba(7, 59, 76, 0.05);
   --shadow-hover: 0 1px 2px rgba(7, 59, 76, 0.08), 0 6px 16px rgba(7, 59, 76, 0.09);
   --shadow-lift: 0 2px 4px rgba(7, 59, 76, 0.08), 0 12px 28px rgba(7, 59, 76, 0.16);
+  /* Menus, lists, dialogs and the side panel, which float over the page. */
+  --shadow-float: var(--shadow-lift);
   --shadow-toast: 0 10px 30px rgba(7, 59, 76, 0.25);
 }
 
@@ -133,6 +135,10 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
   --shadow-hover: 0 1px 2px rgba(0, 0, 0, 0.6), 0 6px 16px rgba(0, 0, 0, 0.5);
   --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.6), 0 12px 28px rgba(0, 0, 0, 0.7);
+  /* A black shadow can't show on black, so floating layers get a faint Sea Mist edge too. */
+  --shadow-float:
+    0 0 0 1px rgba(205, 216, 219, 0.16), 0 2px 4px rgba(0, 0, 0, 0.6),
+    0 12px 28px rgba(0, 0, 0, 0.7);
   --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
 
@@ -258,6 +264,8 @@ svg {
 /* ---------------------------------------------------------------- shell */
 
 .app {
+  /* flow-root keeps the top bar's 20px margin inside, so a short page doesn't scroll by 20px. */
+  display: flow-root;
   min-height: 100vh;
 }
 
@@ -430,7 +438,7 @@ svg {
   padding: 6px;
   background: var(--panel);
   border-radius: 12px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-float);
 }
 
 .search-group [cmdk-group-heading],
@@ -529,7 +537,7 @@ svg {
   padding: 6px;
   background: var(--panel);
   border-radius: 12px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-float);
   color: var(--ink);
 }
 
@@ -874,7 +882,7 @@ input[type='datetime-local'].input {
   padding: 6px;
   background: var(--panel);
   border-radius: 10px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-float);
 }
 
 .select-item {
@@ -913,7 +921,7 @@ input[type='datetime-local'].input {
   padding: 6px;
   background: var(--panel);
   border-radius: 10px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-float);
 }
 
 .search-select-input {
@@ -1054,7 +1062,9 @@ input[type='datetime-local'].input {
 }
 
 .panel-head h2 {
+  flex: none;
   font: 600 16px/22px var(--sans);
+  white-space: nowrap;
 }
 
 .panel-sub {
@@ -1367,7 +1377,7 @@ th[aria-sort] .sort-button {
   max-width: 100vw;
   background: var(--panel);
   border-radius: 14px 0 0 14px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-float);
   animation: slide-in 200ms ease-out;
 }
 
@@ -1410,7 +1420,7 @@ th[aria-sort] .sort-button {
   transform: translate(-50%, -50%);
   background: var(--panel);
   border-radius: 14px;
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-float);
   animation: pop-in var(--speed) ease-out;
 }
 
@@ -1602,7 +1612,9 @@ th[aria-sort] .sort-button {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(232px, 1fr)) 236px 236px;
+  /* The open columns share the width, down to 160px, so all six fit from 1280px wide;
+     narrower than that, the board scrolls sideways (R-PIPE-9). */
+  grid-template-columns: repeat(4, minmax(160px, 1fr)) 236px 236px;
   /* One row as tall as the board, so each column can scroll within it. */
   grid-template-rows: minmax(0, 1fr);
   gap: 14px;
@@ -2331,6 +2343,14 @@ body:has(.lifted) {
   gap: 12px;
 }
 
+/* Below the designed range the label and value columns narrow, so the pyramid keeps its shape. */
+@media (max-width: 1279px) {
+  .funnel {
+    grid-template-columns: 96px minmax(0, 1fr) 112px;
+    gap: 10px;
+  }
+}
+
 .funnel-labels,
 .funnel-values {
   display: grid;
@@ -2388,6 +2408,13 @@ body:has(.lifted) {
   overscroll-behavior: contain;
 }
 
+/* A list that scrolls fades out at the bottom while more of it is below, so a cut-off row
+   reads as "more below" (useFadeWhenMore). The mask uses only the colour's opacity. */
+.cards[data-more],
+.follow-up-list[data-more] {
+  mask-image: linear-gradient(to bottom, currentColor calc(100% - 40px), transparent);
+}
+
 .follow-up {
   display: flex;
   align-items: center;
@@ -2400,14 +2427,16 @@ body:has(.lifted) {
 
 /* A link inside a line of text is underlined too, so colour isn't the only sign of it (WCAG 1.4.1). */
 .follow-up-sub a,
-.activity-on a {
+.activity-on a,
+.entry-link {
   text-decoration: underline;
   text-decoration-color: var(--link-underline);
   text-underline-offset: 2px;
 }
 
 .follow-up-sub a:hover,
-.activity-on a:hover {
+.activity-on a:hover,
+.entry-link:hover {
   text-decoration-color: currentColor;
 }
 

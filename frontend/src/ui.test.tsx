@@ -1,7 +1,7 @@
 /** F-UI: the shared components in ui.tsx, rendered in jsdom. */
 
 import type { ColumnDef } from '@tanstack/react-table'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Tooltip } from 'radix-ui'
 import { useState, type ReactNode } from 'react'
@@ -9,7 +9,14 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { Activity } from './api'
 import { DataTable, FilterChips, useUrlChoice } from './table'
-import { ConfirmDelete, ServerDown, SidePanel, Timeline, impactSentences } from './ui'
+import {
+  ConfirmDelete,
+  ServerDown,
+  SidePanel,
+  Timeline,
+  impactSentences,
+  useFadeWhenMore,
+} from './ui'
 
 function renderUi(ui: ReactNode, url = '/') {
   return render(
@@ -500,5 +507,49 @@ describe('ServerDown', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Is npm run dev still running?')
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ---------------------------------------------------------------- useFadeWhenMore
+
+describe('useFadeWhenMore', () => {
+  function List({ rows }: { rows: number }) {
+    const fade = useFadeWhenMore<HTMLUListElement>()
+    return (
+      <ul ref={fade} aria-label="List">
+        {Array.from({ length: rows }, (_, i) => (
+          <li key={i}>Row {i}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  /** jsdom has no layout: give the list a size, 100px tall showing a 40px-per-row content. */
+  function size(list: HTMLElement) {
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 100 })
+    Object.defineProperty(list, 'scrollHeight', {
+      configurable: true,
+      get: () => list.children.length * 40,
+    })
+  }
+
+  it('marks the list while more of it is below, as it scrolls and its rows change', async () => {
+    const { rerender, unmount } = render(<List rows={2} />)
+    const list = screen.getByRole('list', { name: 'List' })
+    size(list)
+    fireEvent.scroll(list)
+    expect(list).not.toHaveAttribute('data-more') // 80px of rows fit in 100px
+
+    rerender(<List rows={5} />)
+    await waitFor(() => expect(list).toHaveAttribute('data-more')) // 200px of rows
+
+    list.scrollTop = 100
+    fireEvent.scroll(list)
+    expect(list).not.toHaveAttribute('data-more') // scrolled to the bottom
+
+    unmount()
+    list.scrollTop = 0
+    fireEvent.scroll(list)
+    expect(list).not.toHaveAttribute('data-more') // no longer listening
   })
 })
