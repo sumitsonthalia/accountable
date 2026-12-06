@@ -184,8 +184,12 @@ export function isServerDown(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500)
 }
 
-async function send(path: string, method: string, body: unknown): Promise<Response> {
-  const token = getAccessToken()
+async function send(
+  path: string,
+  method: string,
+  body: unknown,
+  token: string | null,
+): Promise<Response> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
@@ -201,18 +205,39 @@ async function send(path: string, method: string, body: unknown): Promise<Respon
 }
 
 /**
- * Calls the backend with the session's access token. On a 401 it renews the session once and
- * tries again; if that's refused too, it signs out (R-AUTH-5), which shows the sign-in screen.
+ * R-AUTH-5: after a 401, renews the session once and tries again; if that's refused too, signs
+ * out, which shows the sign-in screen. A 401 for a token that's no longer the session's
+ * (someone signed out, or in again, while the request was on its way) says nothing about the
+ * session now: the request is tried again with the current token, and it never signs out a
+ * session that wasn't refused.
  */
+async function retryRefused(
+  path: string,
+  method: string,
+  body: unknown,
+  refused: { response: Response; sentWith: string | null },
+): Promise<Response> {
+  let { response, sentWith } = refused
+  if (getAccessToken() === sentWith) await refreshSession()
+  const current = getAccessToken()
+  if (current && current !== sentWith) {
+    sentWith = current
+    response = await send(path, method, body, current)
+  }
+  if (response.status === 401 && getAccessToken() === sentWith) setSession(null)
+  return response
+}
+
+/** Calls the backend with the session's access token, handling a refused one (R-AUTH-5). */
 export async function api<T>(
   path: string,
   options: { method?: string; body?: unknown } = {},
 ): Promise<T> {
   const { method = 'GET', body } = options
-  let response = await send(path, method, body)
+  const sentWith = getAccessToken()
+  let response = await send(path, method, body, sentWith)
   if (response.status === 401) {
-    if (await refreshSession()) response = await send(path, method, body)
-    if (response.status === 401) setSession(null)
+    response = await retryRefused(path, method, body, { response, sentWith })
   }
   const text = await response.text()
   let data: unknown = null

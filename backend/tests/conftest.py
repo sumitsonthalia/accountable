@@ -120,6 +120,17 @@ def fresh_db(template: Path, path: Path) -> Path:
 
 
 @pytest.fixture(autouse=True)
+def sign_ups_closed(monkeypatch):
+    """The app checks Supabase's sign-up setting when it starts (R-AUTH-10): here Supabase
+    says sign-ups are off, without the network."""
+    monkeypatch.setattr(auth, "fetch_auth_settings", lambda _settings: CLOSED)
+
+
+CLOSED = {"disable_signup": True}
+REAL_FETCH_AUTH_SETTINGS = auth.fetch_auth_settings  # for the test of the real one
+
+
+@pytest.fixture(autouse=True)
 def fixed_today(monkeypatch):
     """Tests run on a fixed today unless they set their own."""
     monkeypatch.setenv("ACCOUNTABLE_TODAY", TODAY)

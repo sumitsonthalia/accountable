@@ -6,6 +6,9 @@ services:
     name: accountable
     runtime: python
     plan: free
+    # Nearest the Supabase project (AWS ap-southeast-1), so each query stays close. Render
+    # can't move a service to another region later.
+    region: singapore
     buildCommand: >-
       pip install uv &&
       uv sync --frozen &&

@@ -3,6 +3,7 @@ allowed hosts, the settings the backend needs, and tests never reaching Supabase
 
 import os
 import re
+import threading
 import urllib.error
 
 import jwt
@@ -18,6 +19,7 @@ from backend.tests.conftest import (
     DANA_NAME,
     KEY_ID,
     PUBLIC_JWKS,
+    REAL_FETCH_AUTH_SETTINGS,
     SETTINGS,
     app_for,
     bearer,
@@ -302,3 +304,115 @@ def test_unreachable_settings_in_the_environment_are_never_used(
         )
         assert client.get("/api/config").json()["supabase_url"] == SETTINGS.supabase_url
     assert path.stat().st_size > 0
+
+
+# ---------------------------------------------------------------- R-AUTH-10: sign-ups off
+
+
+def test_the_app_wont_start_while_anyone_can_sign_up(
+    tmp_path, template_db, monkeypatch
+):
+    monkeypatch.setattr(
+        auth, "fetch_auth_settings", lambda _settings: {"disable_signup": False}
+    )
+    app = app_for(fresh_db(template_db, tmp_path / "open.db"))
+    with pytest.raises(auth.SignUpsOpen) as refused, client_for(app):
+        pass
+    assert "Allow new users to sign up" in str(refused.value)
+
+
+@pytest.mark.parametrize("answer", [{}, {"disable_signup": "true"}, {"x": 1}])
+def test_anything_but_sign_ups_plainly_off_counts_as_open(answer):
+    with pytest.raises(auth.SignUpsOpen):
+        auth.check_sign_ups_closed(SETTINGS, lambda _settings: answer)
+
+
+def test_sign_ups_off_passes():
+    assert auth.check_sign_ups_closed(
+        SETTINGS, lambda _settings: {"disable_signup": True}
+    )
+
+
+def test_supabase_unreachable_at_start_doesnt_stop_the_app(
+    tmp_path, template_db, monkeypatch, caplog
+):
+    def down(_settings):
+        raise urllib.error.URLError("no network")
+
+    monkeypatch.setattr(auth, "fetch_auth_settings", down)
+    assert auth.check_sign_ups_closed(SETTINGS, down) is False
+    assert "sign-ups are off" in caplog.text
+    app = app_for(fresh_db(template_db, tmp_path / "down-at-start.db"))
+    with client_for(app) as client:
+        assert client.get("/api/meta").status_code == 200
+
+
+def test_the_settings_request_names_the_publishable_key(monkeypatch):
+    seen = {}
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return b'{"disable_signup": true}'
+
+    def urlopen(request, timeout):
+        seen["url"], seen["key"] = request.full_url, request.get_header("Apikey")
+        return Answer()
+
+    monkeypatch.setattr(auth.urllib.request, "urlopen", urlopen)
+    assert REAL_FETCH_AUTH_SETTINGS(SETTINGS) == {"disable_signup": True}
+    assert seen == {
+        "url": "http://supabase.invalid/auth/v1/settings",
+        "key": "test-publishable-key",
+    }
+
+
+# ---------------------------------------------------------------- fetching keys
+
+
+def test_a_failed_or_empty_fetch_keeps_the_keys_there_were(monkeypatch):
+    monkeypatch.setattr(auth, "REFETCH_SECONDS", 0)
+    answers: list = [PUBLIC_JWKS, {"keys": []}, urllib.error.URLError("down")]
+
+    def fetch(url: str) -> dict:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    keys = auth.KeySet("http://supabase.invalid/keys", fetch=fetch)
+    assert keys.get(KEY_ID) is not None
+    assert keys.get("unknown") is None  # fetched again: no keys came back
+    with pytest.raises(urllib.error.URLError):
+        keys.get("unknown")  # fetched again: Supabase down
+    assert keys.get(KEY_ID) is not None
+
+
+def test_a_known_key_is_answered_while_a_fetch_is_under_way():
+    started, release = threading.Event(), threading.Event()
+    first = [True]
+
+    def fetch(url: str) -> dict:
+        if first[0]:
+            first[0] = False
+            return PUBLIC_JWKS
+        started.set()
+        release.wait(5)
+        return PUBLIC_JWKS
+
+    keys = auth.KeySet("http://supabase.invalid/keys", fetch=fetch)
+    assert keys.get(KEY_ID) is not None
+    keys._fetched_at = None  # let the unknown key id fetch again
+    slow = threading.Thread(target=keys.get, args=("unknown",))
+    slow.start()
+    assert started.wait(5)
+    try:
+        assert keys.get(KEY_ID) is not None  # not held up by the slow fetch
+    finally:
+        release.set()
+        slow.join(5)

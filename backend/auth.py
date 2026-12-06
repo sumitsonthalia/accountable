@@ -5,9 +5,14 @@ signature against the project's public keys, which it fetches from
 SUPABASE_URL/auth/v1/.well-known/jwks.json and keeps, fetching again when a token names a
 key it hasn't seen (Supabase rotated its key). The person comes from the token's claims,
 never from anything else in the request.
+
+People are added only in Supabase's dashboard (R-AUTH-1), so any token Supabase signs is a
+teammate's only while sign-ups are off there. The backend checks that when it starts
+(R-AUTH-10).
 """
 
 import json
+import logging
 import os
 import threading
 import time
@@ -26,6 +31,8 @@ FETCH_TIMEOUT_SECONDS = 5
 # made-up key ids can't make the backend call Supabase on every request.
 REFETCH_SECONDS = 30
 LEEWAY_SECONDS = 10
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -62,6 +69,10 @@ class Settings:
     def jwks_url(self) -> str:
         return f"{self.issuer}/.well-known/jwks.json"
 
+    @property
+    def auth_settings_url(self) -> str:
+        return f"{self.issuer}/settings"
+
 
 def fetch_keys(url: str) -> dict:
     """Supabase's public keys, as a JSON Web Key Set."""
@@ -69,11 +80,52 @@ def fetch_keys(url: str) -> dict:
         return json.load(response)
 
 
+def fetch_auth_settings(settings: Settings) -> dict:
+    """Supabase Auth's public settings, which say whether anyone can sign up."""
+    request = urllib.request.Request(
+        settings.auth_settings_url,
+        headers={"apikey": settings.supabase_publishable_key or ""},
+    )
+    with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
+        return json.load(response)
+
+
+class SignUpsOpen(RuntimeError):
+    """Supabase lets anyone sign up, so anyone could sign in (R-AUTH-10)."""
+
+
+def check_sign_ups_closed(
+    settings: Settings,
+    fetch: Callable[[Settings], dict] = fetch_auth_settings,
+) -> bool:
+    """R-AUTH-10: raises SignUpsOpen when Supabase says anyone can sign up. Returns False,
+    without raising, when Supabase can't be reached: sign-in can't work then either, and the
+    backend shouldn't fail to start over a short drop in the connection."""
+    try:
+        answer = fetch(settings)
+    except (OSError, ValueError):
+        logger.warning(
+            "Couldn't reach Supabase to check that sign-ups are off (R-AUTH-10)."
+        )
+        return False
+    if answer.get("disable_signup") is not True:
+        raise SignUpsOpen(
+            "Accountable can't start: Supabase lets anyone sign up, and anyone who signs "
+            'up could see and change every record. Turn off "Allow new users to sign up" '
+            "in Supabase's dashboard (Authentication, Sign In / Providers)."
+        )
+    return True
+
+
 class KeySet:
     """The public keys that tokens are checked against, by key id.
 
     `keys` gives a fixed key set, for tests; otherwise `fetch(url)` gets them, on first use
     and again when a token names a key id the set doesn't have.
+
+    A known key id is answered at once, even while a fetch is under way: only requests that
+    name an unknown key id wait for the fetch. A fetch that fails or brings no usable keys
+    keeps the keys there were.
     """
 
     def __init__(
@@ -86,7 +138,7 @@ class KeySet:
         self._fetch = fetch
         self._keys: dict[str, jwt.PyJWK] = {}
         self._fetched_at: float | None = None
-        self._lock = threading.Lock()
+        self._fetch_lock = threading.Lock()
         if keys is not None:
             self._keys = self._parse(keys)
 
@@ -102,28 +154,31 @@ class KeySet:
                 parsed[jwk.key_id] = jwk
         return parsed
 
-    def _refresh(self) -> None:
-        if self._url is None:
-            return
-        recently = (
-            self._fetched_at is not None
-            and time.monotonic() - self._fetched_at < REFETCH_SECONDS
-        )
-        if recently:
-            return
-        self._fetched_at = time.monotonic()
-        self._keys = self._parse(self._fetch(self._url))
-
     def get(self, key_id: str) -> jwt.PyJWK | None:
-        with self._lock:
-            if key_id not in self._keys:
-                self._refresh()
+        key = self._keys.get(key_id)
+        if key is not None or self._url is None:
+            return key
+        with self._fetch_lock:
+            key = self._keys.get(key_id)  # another request may have just fetched it
+            if key is not None:
+                return key
+            recently = (
+                self._fetched_at is not None
+                and time.monotonic() - self._fetched_at < REFETCH_SECONDS
+            )
+            if recently:
+                return None
+            self._fetched_at = time.monotonic()
+            fetched = self._parse(self._fetch(self._url))
+            if fetched:
+                self._keys = fetched
             return self._keys.get(key_id)
 
 
 def person_name(claims: dict) -> str:
     """R-AUTH-7: the display name set in Supabase's dashboard, else full_name or name,
-    else the email."""
+    else the email. The name comes from user_metadata, which a signed-in person can change
+    for themselves, so only the email, which Supabase sets, says for sure who they are."""
     metadata = claims.get("user_metadata") or {}
     for key in ("display_name", "full_name", "name"):
         value = metadata.get(key)

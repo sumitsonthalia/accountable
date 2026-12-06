@@ -1,11 +1,12 @@
 // A stand-in for Supabase Auth, for the end-to-end tests, `npm run dev:local` and ui-check, so
 // they never reach Supabase or the internet (R-RUN-6). Plain Node, no packages.
 //
-// It answers only the four calls Accountable makes, with the shapes Supabase documents:
+// It answers only the five calls Accountable makes, with the shapes Supabase documents:
 //   POST /auth/v1/token?grant_type=password       sign in with an email and password
 //   POST /auth/v1/token?grant_type=refresh_token  renew a session
 //   POST /auth/v1/logout                          sign out
 //   GET  /auth/v1/.well-known/jwks.json           the public key the backend checks tokens with
+//   GET  /auth/v1/settings                        sign-ups are off, as the backend checks at start
 //
 // It makes a fresh signing key each time it starts. Its users come from FAKE_AUTH_USERS, a JSON
 // list of {email, password?, name?}; a user with no password gets FAKE_AUTH_PASSWORD, or a
@@ -167,6 +168,9 @@ const server = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') return send(response, 204)
   if (request.method === 'GET' && url.pathname === '/auth/v1/.well-known/jwks.json') {
     return send(response, 200, jwks)
+  }
+  if (request.method === 'GET' && url.pathname === '/auth/v1/settings') {
+    return send(response, 200, { disable_signup: true, external: { email: true } })
   }
   if (
     request.method === 'POST' &&

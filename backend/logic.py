@@ -922,7 +922,6 @@ def delete_activity(
     conn: Connection, activity_id: int, user: User | None = None
 ) -> None:
     _activity_row(conn, activity_id)
-    upsert_user(conn, user)
     conn.execute(delete(activities).where(activities.c.id == activity_id))
 
 

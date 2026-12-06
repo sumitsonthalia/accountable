@@ -6,7 +6,7 @@ Part of the spec for Accountable. Read [`docs/spec.md`](../spec.md) first: it ha
 
 Postgres on Supabase, or a SQLite file for development and the tests (R-RUN-3), through SQLAlchemy Core with no raw SQL, so the same code runs on both. Every table but `users` has `id` (integer primary key), `created_at` and `updated_at` (UTC timestamps), and `created_by` and `updated_by` (nullable FK → users: who added it and who last changed it; empty for the sample data, which shows as System). Money is stored as whole US dollars (integer). Dates are ISO `YYYY-MM-DD`, and an activity's "when" is a local date and time without a time zone, in the team's time zone (the server's `TZ`).
 
-**users**: `id` (text primary key: the Supabase user's id), `email` (text), `name` (text: the name by R-AUTH-7), `created_at`, `updated_at`. A row is written, or brought up to date from the access token, whenever the person changes something. It's not where people sign in: that's Supabase Auth.
+**users**: `id` (text primary key: the Supabase user's id), `email` (text), `name` (text: the name by R-AUTH-7), `created_at`, `updated_at`. A row is written, or brought up to date from the access token, whenever the person adds or changes a record, since that records them in `created_by` or `updated_by`. Deleting doesn't write one. It's not where people sign in: that's Supabase Auth.
 
 **organizations**: `name` (text, required), `website` (text), `industry` (text), `notes` (text).
 

@@ -151,6 +151,12 @@
     - In dark mode, the black menus, search results, select lists, dialogs and side panel blended into black panels: a new `--shadow-float` token adds a faint Sea Mist edge at 16%, drawn by the shadow, not a border. It is a judgement call against the brand's "no outline" (design.md §6.4 says so).
     - The second run also found the contact or deal link in a timeline entry's header wasn't underlined (quality.md §8); it now is.
     - Tests: E-LAYOUT (`e2e/layout.spec.ts`, 10 tests) and a `useFadeWhenMore` test in F-UI.
+  - **Review fixes, 6 December 2026:** the reviewer subagent's findings, all fixed:
+    - **Sign-ups (important):** only the frontend kept strangers out; with sign-ups on in Supabase, anyone could sign up with the publishable key and get full access. The backend now asks Supabase Auth's `/auth/v1/settings` when it starts and refuses to start if sign-ups are on (R-AUTH-10); unreachable, it warns and starts. The live project already has sign-ups off (checked). The stand-in sign-in service answers `/auth/v1/settings` too.
+    - **Keys:** `KeySet` no longer holds a lock that blocks every request while it fetches: a known key id answers at once, only unknown ones wait, and a failed or empty fetch keeps the old keys.
+    - **401 race:** a 401 for a token that's no longer the session's no longer signs out the new session; the request is tried again with the current token (`retryRefused` in `frontend/src/api.ts`).
+    - **Smaller:** `delete_activity` no longer writes an unused `users` row; R-AUTH-7 says a display name can be changed by its owner, so the email is what identifies them; `npm run seed` reads `.env` (`scripts/seed.mjs`), and R-RUN-4 says it leaves `users` alone and that a shell `DATABASE_URL` wins.
+    - **Still open, need a deploy or a real sign-in:** Render's health check against the host check, and the live project's signing key being ES256 or RS256.
   - **Checks by hand still to do (need the real Supabase project and a network, so not done here):** `npm run check` with `.env` holding the real settings, with no `.env`, and with the network off; `npm run start:local` against Supabase (tables created, sample data loaded, a person added in Supabase's dashboard signs in, searches, adds a record that shows their name, changes the theme and signs out); and, on the first Render deploy, that the Python runtime has a recent enough Node for the build, and that Render's health check on `/api/config` is let through by the host check.
 
 ## Run, test and reset

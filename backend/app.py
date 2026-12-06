@@ -264,6 +264,8 @@ def create_app(
                 f"Accountable can't start: set {' and '.join(missing)} in .env "
                 "(or in Render's settings). .env.example lists them."
             )
+        # R-AUTH-10. Looked up here, not bound earlier, so the tests can stand in for it.
+        auth.check_sign_ups_closed(settings, auth.fetch_auth_settings)
         if migrate.migrate(engine):
             seed.seed(engine)  # R-RUN-3: a new database starts with the sample data
         yield

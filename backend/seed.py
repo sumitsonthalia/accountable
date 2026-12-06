@@ -706,7 +706,7 @@ def _reset_sequences(conn: Connection) -> None:
 
 
 def seed(engine: Engine, scale: int = 1, seed_value: int = SEED) -> SampleData:
-    """Empties every table and loads the sample data, in one transaction. The sample
+    """Empties the four data tables (not users) and loads the sample data, in one transaction. The sample
     records have no created_by, so they show as added by System (R-AUTH-8)."""
     migrate.migrate(engine)
     data = generate(scale, seed_value)

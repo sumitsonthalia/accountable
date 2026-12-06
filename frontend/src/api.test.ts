@@ -578,6 +578,34 @@ describe('a refused session (R-AUTH-5)', () => {
     expect(getSession()).toBeNull()
   })
 
+  it("doesn't sign out a session that changed while a request was on its way", async () => {
+    const signedInAgain = { ...TEST_SESSION, access_token: 'new-access-token' }
+    handler = (_path, init) => {
+      const auth = (init.headers as Record<string, string>).Authorization
+      if (auth === 'Bearer new-access-token') return json({ ok: true })
+      setSession(signedInAgain) // signed in again before the old token's 401 came back
+      return json({ detail: 'Sign in to continue' }, 401)
+    }
+    await expect(api('/meta')).resolves.toEqual({ ok: true })
+    expect(calls()).toEqual(['GET /api/meta', 'GET /api/meta']) // no renewal of the new one
+    expect(getSession()?.access_token).toBe('new-access-token')
+  })
+
+  it("doesn't sign out when the session changes while the retry is on its way", async () => {
+    const signedInAgain = { ...TEST_SESSION, access_token: 'newest-access-token' }
+    handler = (path, init) => {
+      if (path === '/config') {
+        return json({ supabase_url: SUPABASE, supabase_publishable_key: 'pk' })
+      }
+      if (path.startsWith(SUPABASE)) return json(renewed)
+      const auth = (init.headers as Record<string, string>).Authorization
+      if (auth === 'Bearer renewed-access-token') setSession(signedInAgain)
+      return json({ detail: 'Sign in to continue' }, 401)
+    }
+    await expect(api('/meta')).rejects.toMatchObject({ status: 401 })
+    expect(getSession()?.access_token).toBe('newest-access-token')
+  })
+
   it('signs out when Supabase refuses to renew it', async () => {
     backend(() => json({ error_code: 'refresh_token_not_found' }, 400))
     await expect(api('/meta')).rejects.toMatchObject({ status: 401 })
